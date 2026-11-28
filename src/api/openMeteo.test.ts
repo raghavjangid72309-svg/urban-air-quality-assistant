@@ -154,7 +154,9 @@ describe('parsePlace', () => {
     expect(parsePlace({ id: 1, name: '   ', latitude: 1, longitude: 2 })).toBeNull();
     expect(parsePlace({ id: 1.5, name: 'X', latitude: 1, longitude: 2 })).toBeNull();
     expect(parsePlace({ id: 1, name: 'X', latitude: '1', longitude: 2 })).toBeNull();
-    expect(parsePlace({ id: 1, name: 'X', latitude: 1, longitude: 2, countryCode: 'India' })?.countryCode).toBeUndefined();
+    expect(
+      parsePlace({ id: 1, name: 'X', latitude: 1, longitude: 2, countryCode: 'India' })?.countryCode,
+    ).toBeUndefined();
     expect(parsePlace([])).toBeNull();
   });
 });
@@ -188,7 +190,17 @@ describe('parseAirQuality', () => {
     ['no times', airPayload({}, { time: [] })],
     [
       'no pollutants',
-      airPayload({}, { pm2_5: [null, null], pm10: null, ozone: null, nitrogen_dioxide: null, sulphur_dioxide: null, carbon_monoxide: null }),
+      airPayload(
+        {},
+        {
+          pm2_5: [null, null],
+          pm10: null,
+          ozone: null,
+          nitrogen_dioxide: null,
+          sulphur_dioxide: null,
+          carbon_monoxide: null,
+        },
+      ),
     ],
   ])('rejects %s', (_label, payload) => {
     expect(() => parseAirQuality(payload)).toThrow(ApiError);
@@ -233,9 +245,9 @@ describe('createOpenMeteoClient', () => {
 
 describe('placeLabel', () => {
   it('joins the name, region and country without repeats', () => {
-    expect(placeLabel({ id: 1, name: 'Pune', admin1: 'Maharashtra', country: 'India', latitude: 0, longitude: 0 })).toBe(
-      'Pune, Maharashtra, India',
-    );
+    expect(
+      placeLabel({ id: 1, name: 'Pune', admin1: 'Maharashtra', country: 'India', latitude: 0, longitude: 0 }),
+    ).toBe('Pune, Maharashtra, India');
     expect(placeLabel({ id: 2, name: 'Singapore', country: 'Singapore', latitude: 0, longitude: 0 })).toBe('Singapore');
   });
 });
@@ -301,7 +313,9 @@ describe('weather', () => {
   });
 
   it('tolerates missing or mismatched outlook blocks', () => {
-    const weather = parseWeather(weatherPayload({ hourly: { time: ['2026-11-28T22:00'], temperature_2m: [] }, daily: 'x' }));
+    const weather = parseWeather(
+      weatherPayload({ hourly: { time: ['2026-11-28T22:00'], temperature_2m: [] }, daily: 'x' }),
+    );
     expect(weather.hourly).toEqual([]);
     expect(weather.daily).toEqual([]);
   });

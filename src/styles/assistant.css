@@ -1,0 +1,126 @@
+/* Assistant chat. */
+
+/* Assistant */
+
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 26rem;
+  min-height: 9rem;
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+
+.message {
+  max-width: 90%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 20px;
+  animation: message-in 320ms var(--ease-out) both;
+}
+
+.message ul {
+  margin: var(--space-2) 0 0;
+  padding-left: 1.1rem;
+}
+
+.message li + li {
+  margin-top: var(--space-1);
+}
+
+.message-assistant {
+  align-self: flex-start;
+  border-bottom-left-radius: 6px;
+  background: var(--surface);
+}
+
+.message-user {
+  align-self: flex-end;
+  border-bottom-right-radius: 6px;
+  background: var(--inverse);
+  color: var(--inverse-text);
+}
+
+.message-typing {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: typing 1s ease-in-out infinite;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.typing-dot:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+}
+
+.chip {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--step--1);
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    transform 140ms ease;
+}
+
+.chip:hover {
+  border-color: var(--text);
+}
+
+.chip:active {
+  transform: scale(0.96);
+}
+
+.chat-form {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+}

@@ -1,5 +1,11 @@
 import type { Place } from '../../api/openMeteo';
-import { ACTIVITIES, ACTIVITY_LABELS, GROUP_LABELS, SENSITIVITY_GROUPS, type HealthProfile } from '../../domain/profile';
+import {
+  ACTIVITIES,
+  ACTIVITY_LABELS,
+  GROUP_LABELS,
+  SENSITIVITY_GROUPS,
+  type HealthProfile,
+} from '../../domain/profile';
 import { el } from '../dom';
 
 /** Search results as buttons; the index ties a click back to the place. */

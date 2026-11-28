@@ -10,18 +10,19 @@ export function prefersReducedMotion(win: Partial<MotionWindow>): boolean {
 
 const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
 
+export interface CountOptions {
+  readonly from: number;
+  readonly to: number;
+  readonly win: Partial<MotionWindow>;
+  readonly durationMs?: number;
+}
+
 /**
  * Counts a number up (or down) in `node` over `durationMs`. Jumps straight to
  * the final value when motion is reduced. Returns a function that stops the
  * animation and shows the final value.
  */
-export function animateNumber(
-  node: HTMLElement,
-  from: number,
-  to: number,
-  win: Partial<MotionWindow>,
-  durationMs = 900,
-): () => void {
+export function animateNumber(node: HTMLElement, { from, to, win, durationMs = 900 }: CountOptions): () => void {
   const finish = () => {
     node.textContent = String(to);
   };

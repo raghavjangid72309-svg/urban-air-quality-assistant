@@ -37,6 +37,21 @@ type KnownHour = HourlyAqi & { readonly value: number; readonly level: AqiLevel 
 
 const isKnown = (hour: HourlyAqi): hour is KnownHour => hour.value !== null && hour.level !== null;
 
+/** The window made by `block`, or `null` if it has gaps or falls outside the allowed hours. */
+function windowFrom(block: readonly HourlyAqi[], earliestHour: number, latestHour: number): TimeWindow | null {
+  if (!block.every(isKnown)) return null;
+  const [first] = block;
+  const last = block.at(-1);
+  if (!first || !last) return null;
+
+  const startHour = localHour(first.time);
+  if (startHour < earliestHour || startHour + block.length > latestHour) return null;
+
+  const average = block.reduce((sum, h) => sum + h.value, 0) / block.length;
+  const peakHour = block.reduce((max, h) => (h.value > max.value ? h : max), first);
+  return { start: first.time, end: addHours(last.time, 1), peak: peakHour.value, average, level: peakHour.level };
+}
+
 /**
  * Finds the consecutive block of daytime hours with the lowest average AQI,
  * e.g. the best time to exercise. Earlier windows win ties.
@@ -44,33 +59,10 @@ const isKnown = (hour: HourlyAqi): hour is KnownHour => hour.value !== null && h
 export function findBestWindow(hours: readonly HourlyAqi[], options: WindowOptions = {}): TimeWindow | null {
   const { durationHours = 2, earliestHour = 6, latestHour = 22 } = options;
   let best: TimeWindow | null = null;
-
   for (let start = 0; start + durationHours <= hours.length; start += 1) {
-    const block = hours.slice(start, start + durationHours);
-    if (!block.every(isKnown)) continue;
-
-    const first = block[0];
-    const last = block.at(-1);
-    if (!first || !last) continue;
-
-    const startHour = localHour(first.time);
-    const endHour = startHour + durationHours;
-    if (startHour < earliestHour || endHour > latestHour) continue;
-
-    const values = block.map((h) => h.value);
-    const average = values.reduce((sum, v) => sum + v, 0) / values.length;
-    if (best && average >= best.average) continue;
-
-    const peakHour = block.reduce((max, h) => (h.value > max.value ? h : max), first);
-    best = {
-      start: first.time,
-      end: addHours(last.time, 1),
-      peak: peakHour.value,
-      average,
-      level: peakHour.level,
-    };
+    const candidate = windowFrom(hours.slice(start, start + durationHours), earliestHour, latestHour);
+    if (candidate && (!best || candidate.average < best.average)) best = candidate;
   }
-
   return best;
 }
 

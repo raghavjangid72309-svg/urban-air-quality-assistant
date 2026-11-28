@@ -4,7 +4,7 @@ import { DEFAULT_PROFILE } from '../domain/profile';
 import { buildAirView } from '../state/airView';
 import { axeViolations } from '../test-utils/a11y';
 import { DELHI, hoursFrom, makeAirData, NOW_MS, WEATHER } from '../test-utils/fixtures';
-import { forecastChart, smoothPath } from './chart';
+import { forecastChart, smoothPath, type ChartOptions } from './chart';
 import { renderAdvice } from './components/advicePanel';
 import { renderDaily, renderHourly } from './components/outlookPanels';
 import { dailyOutlook, hourlyOutlook } from '../state/outlook';
@@ -57,7 +57,9 @@ describe('renderHero', () => {
   });
 
   it('still shows the weather when the AQI fails or is missing', () => {
-    expect(mount(hero({ status: 'error', view: null }).nodes).querySelector('.hero-temp')?.textContent).toBe('Temperature 17°');
+    expect(mount(hero({ status: 'error', view: null }).nodes).querySelector('.hero-temp')?.textContent).toBe(
+      'Temperature 17°',
+    );
     expect(mount(hero({ view: { ...VIEW, current: null } }).nodes).querySelector('.hero-temp')).not.toBeNull();
   });
 
@@ -80,7 +82,9 @@ describe('renderHero', () => {
     expect(root.querySelector('.hero-region')?.textContent).toBe('National Capital Territory of Delhi, India');
     expect(root.querySelector('.hero-condition')?.textContent).toBe('Clear sky');
     expect(root.querySelector('.reading-category')?.textContent).toBe('Unhealthy');
-    expect(root.querySelector('.reading-verdict')?.textContent).toBe('Cut back on long or intense outdoor activity today.');
+    expect(root.querySelector('.reading-verdict')?.textContent).toBe(
+      'Cut back on long or intense outdoor activity today.',
+    );
     expect(root.querySelector('.gauge-caption')?.textContent).toBe('Main pollutant PM2.5');
     expect(root.querySelector('.hero-meta')?.textContent).toMatch(/^Local time 20:00\./);
   });
@@ -118,7 +122,7 @@ describe('renderHero', () => {
 });
 
 describe('weatherSummary', () => {
-  it('shows temperature, condition, today\'s range and details', () => {
+  it("shows temperature, condition, today's range and details", () => {
     const root = mount([weatherSummary(WEATHER)]);
     expect(root.querySelector('.hero-temp')?.textContent).toBe('Temperature 17°');
     expect(root.querySelector('.hero-condition svg')?.getAttribute('aria-hidden')).toBe('true');
@@ -154,7 +158,16 @@ describe('hourly and daily panels', () => {
   it('show dashes for hours without data', () => {
     const root = mount(
       renderHourly([
-        { time: '2026-11-26T20:00', label: 'Now', temperature: null, weather: null, weatherLabel: null, isDay: true, aqi: null, level: null },
+        {
+          time: '2026-11-26T20:00',
+          label: 'Now',
+          temperature: null,
+          weather: null,
+          weatherLabel: null,
+          isDay: true,
+          aqi: null,
+          level: null,
+        },
       ]),
     );
     expect(root.querySelector('.hour-temp')?.textContent).toBe('–');
@@ -223,7 +236,9 @@ describe('renderForecast', () => {
 
   it('summarises, charts and tabulates 48 hours', () => {
     const root = mount(renderForecast(VIEW));
-    expect(root.querySelector('.forecast-summary')?.textContent).toMatch(/^Cleanest stretch in the next 24 hours: 20:00–22:00 today/);
+    expect(root.querySelector('.forecast-summary')?.textContent).toMatch(
+      /^Cleanest stretch in the next 24 hours: 20:00–22:00 today/,
+    );
     expect(root.querySelector('svg[role="img"] title')?.textContent).toBe('Hourly US AQI forecast');
     expect(root.querySelectorAll('tbody tr')).toHaveLength(48);
   });
@@ -240,8 +255,8 @@ describe('renderForecast', () => {
 });
 
 describe('forecastChart', () => {
-  const chart = (hours = VIEW.forecast, best: Parameters<typeof forecastChart>[2] = null) =>
-    forecastChart(hours, VIEW.standard, best, 'summary', VIEW.today);
+  const chart = (hours = VIEW.forecast, best: ChartOptions['best'] = null) =>
+    forecastChart({ hours, standard: VIEW.standard, best, summary: 'summary', today: VIEW.today });
 
   it('draws one smooth line with a band-coloured gradient and an area beneath', () => {
     const svg = chart();
@@ -268,7 +283,13 @@ describe('forecastChart', () => {
 
   it('highlights the best window only when there is one', () => {
     expect(chart().querySelector('.chart-best')).toBeNull();
-    const best = { start: VIEW.forecast[2]?.time ?? '', end: '2099-01-01T00:00', peak: 1, average: 1, level: 1 as const };
+    const best = {
+      start: VIEW.forecast[2]?.time ?? '',
+      end: '2099-01-01T00:00',
+      peak: 1,
+      average: 1,
+      level: 1 as const,
+    };
     expect(chart(VIEW.forecast, best).querySelector('.chart-best')).not.toBeNull();
   });
 
@@ -306,7 +327,10 @@ describe('smoothPath', () => {
       0,
       100,
     );
-    const ys = [...path.matchAll(/C([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)/g)].flatMap((m) => [Number(m[2]), Number(m[4])]);
+    const ys = [...path.matchAll(/C([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)/g)].flatMap((m) => [
+      Number(m[2]),
+      Number(m[4]),
+    ]);
     expect(ys.every((value) => value >= 0 && value <= 100)).toBe(true);
   });
 });

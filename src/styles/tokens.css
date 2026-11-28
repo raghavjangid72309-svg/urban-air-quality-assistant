@@ -1,0 +1,167 @@
+/* Design tokens: fonts, spacing, colours for light and dark, and the AQI level tones. */
+
+@property --tone {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3b82f6;
+}
+
+:root {
+  color-scheme: light;
+
+  --serif: 'DM Serif Display', 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --sans:
+    'Inter', 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue',
+    sans-serif;
+
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5rem;
+  --step-3: 2rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  /* Light theme */
+  --page: #ffffff;
+  --surface: #ffffff;
+  --tile: #f4f4f5;
+  --tile-strong: #e9e9ec;
+  --line: #e4e4e7;
+  --text: #111113;
+  --muted: #62626b;
+  --accent: #c8102e;
+  --accent-ink: #ffffff;
+  --link: #a30d26;
+  --inverse: #111113;
+  --inverse-text: #ffffff;
+  --band: #111113;
+  --band-text: #f4f4f5;
+  --band-muted: #b4b4bc;
+  --glass: rgb(255 255 255 / 0.88);
+  --glass-text: #111113;
+  --error: #b91c1c;
+  --shadow: 0 18px 50px -24px rgb(17 17 19 / 0.25);
+  --shadow-soft: 0 8px 24px -16px rgb(17 17 19 / 0.3);
+
+  /* AQI category colours: vivid for marks, ink for text on light surfaces, soft for fills. */
+  --v1: #22c55e;
+  --v2: #eab308;
+  --v3: #f97316;
+  --v4: #ef4444;
+  --v5: #a855f7;
+  --v6: #be123c;
+  --ink1: #15803d;
+  --ink2: #a16207;
+  --ink3: #c2410c;
+  --ink4: #b91c1c;
+  --ink5: #7e22ce;
+  --ink6: #881337;
+  --soft1: #dcfce7;
+  --soft2: #fef3c7;
+  --soft3: #ffedd5;
+  --soft4: #fee2e2;
+  --soft5: #f3e8ff;
+  --soft6: #ffe4e6;
+  /* Bright versions used on the dark band and in dark mode. */
+  --b1: #4ade80;
+  --b2: #facc15;
+  --b3: #fb923c;
+  --b4: #f87171;
+  --b5: #c084fc;
+  --b6: #fb7185;
+
+  --tone: #3b82f6;
+  --tone-ink: #1d4ed8;
+  --tone-soft: #dbeafe;
+  --tone-bright: #60a5fa;
+
+  --radius-s: 12px;
+  --radius-m: 20px;
+  --radius-l: 32px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  transition: --tone 1.2s ease;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #0e0e10;
+  --surface: #151518;
+  --tile: #1b1b1f;
+  --tile-strong: #26262b;
+  --line: #2b2b31;
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --accent: #c8102e;
+  --link: #ff8a9b;
+  --inverse: #f4f4f5;
+  --inverse-text: #111113;
+  --band: #1b1b1f;
+  --glass: rgb(16 16 19 / 0.82);
+  --glass-text: #f4f4f5;
+  --error: #fca5a5;
+  --shadow: 0 18px 50px -24px rgb(0 0 0 / 0.7);
+  --shadow-soft: 0 8px 24px -16px rgb(0 0 0 / 0.8);
+
+  --ink1: var(--b1);
+  --ink2: var(--b2);
+  --ink3: var(--b3);
+  --ink4: var(--b4);
+  --ink5: var(--b5);
+  --ink6: var(--b6);
+  --soft1: rgb(74 222 128 / 0.16);
+  --soft2: rgb(250 204 21 / 0.16);
+  --soft3: rgb(251 146 60 / 0.16);
+  --soft4: rgb(248 113 113 / 0.16);
+  --soft5: rgb(192 132 252 / 0.16);
+  --soft6: rgb(251 113 133 / 0.16);
+
+  --tone-ink: #93c5fd;
+  --tone-soft: rgb(96 165 250 / 0.16);
+}
+
+:root[data-level='1'] {
+  --tone: var(--v1);
+  --tone-ink: var(--ink1);
+  --tone-soft: var(--soft1);
+  --tone-bright: var(--b1);
+}
+:root[data-level='2'] {
+  --tone: var(--v2);
+  --tone-ink: var(--ink2);
+  --tone-soft: var(--soft2);
+  --tone-bright: var(--b2);
+}
+:root[data-level='3'] {
+  --tone: var(--v3);
+  --tone-ink: var(--ink3);
+  --tone-soft: var(--soft3);
+  --tone-bright: var(--b3);
+}
+:root[data-level='4'] {
+  --tone: var(--v4);
+  --tone-ink: var(--ink4);
+  --tone-soft: var(--soft4);
+  --tone-bright: var(--b4);
+}
+:root[data-level='5'] {
+  --tone: var(--v5);
+  --tone-ink: var(--ink5);
+  --tone-soft: var(--soft5);
+  --tone-bright: var(--b5);
+}
+:root[data-level='6'] {
+  --tone: var(--v6);
+  --tone-ink: var(--ink6);
+  --tone-soft: var(--soft6);
+  --tone-bright: var(--b6);
+}

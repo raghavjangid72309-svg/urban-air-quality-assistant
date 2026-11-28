@@ -3,21 +3,21 @@
 **Live site: https://urban-air-quality-assistant-rk3o.onrender.com**
 
 AirWise tells city residents what the air is like where they are, what that means for them, and when it will be
-better. It also answers plain-language questions such as *"Can my kid with asthma play outside tomorrow?"*.
+better. It also answers plain-language questions such as _"Can my kid with asthma play outside tomorrow?"_.
 
 It runs entirely in the browser on free, keyless public data from Open-Meteo, with no runtime JavaScript
 dependencies: about 24 KB of gzipped JavaScript plus one self-hosted serif font.
 
 ## What it does
 
-| A resident wants to know… | AirWise gives them… |
-| --- | --- |
+| A resident wants to know…     | AirWise gives them…                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | How bad is the air right now? | An illustrated, animated city in the hero: its sky follows the **real current weather** (sun or moon, clouds, rain, snow, fog, lightning), and smog thickens and the sun dims as the AQI rises. Over it, the temperature, condition and today's high and low, and a gauge that sweeps to the AQI on the **US EPA** or **India CPCB** scale. |
-| What is the weather doing? | Temperature, feels-like, humidity and wind now; a 24-hour strip with the temperature **and the AQI** for each hour; and a 7-day forecast with high–low range bars and each day's AQI peak. |
-| What is in the air? | One card per pollutant with its concentration, sub-index and a level bar; the pollutant setting the AQI is marked. |
-| What should I do about it? | Advice tailored to their health (asthma, heart conditions, children, older adults, pregnancy, outdoor work) and plans (exercise, commuting, errands): outdoor activity, masks, windows and concrete actions. |
-| When is it better? | A 48-hour hourly forecast with the cleanest two-hour daytime window highlighted, a trend, and the same figures as a table. |
-| My own question | An assistant that understands questions about activities, times ("tonight", "tomorrow"), pollutants, masks, windows, causes and health groups, and answers from the live data. |
+| What is the weather doing?    | Temperature, feels-like, humidity and wind now; a 24-hour strip with the temperature **and the AQI** for each hour; and a 7-day forecast with high–low range bars and each day's AQI peak.                                                                                                                                                  |
+| What is in the air?           | One card per pollutant with its concentration, sub-index and a level bar; the pollutant setting the AQI is marked.                                                                                                                                                                                                                          |
+| What should I do about it?    | Advice tailored to their health (asthma, heart conditions, children, older adults, pregnancy, outdoor work) and plans (exercise, commuting, errands): outdoor activity, masks, windows and concrete actions.                                                                                                                                |
+| When is it better?            | A 48-hour hourly forecast with the cleanest two-hour daytime window highlighted, a trend, and the same figures as a table.                                                                                                                                                                                                                  |
+| My own question               | An assistant that understands questions about activities, times ("tonight", "tomorrow"), pollutants, masks, windows, causes and health groups, and answers from the live data.                                                                                                                                                              |
 
 Other details:
 
@@ -34,10 +34,10 @@ Requires Node.js 22.12 or later.
 ```bash
 npm ci
 npm run dev        # http://localhost:5173
-npm run check      # type-check, lint, tests with coverage, production build
+npm run check      # type-check, lint, format check, tests with coverage, production build
 ```
 
-Other scripts: `npm test`, `npm run coverage`, `npm run build`, `npm run preview`.
+Other scripts: `npm test`, `npm run coverage`, `npm run format`, `npm run build`, `npm run preview`.
 
 ## Deploy
 
@@ -156,23 +156,34 @@ The details are in [SECURITY.md](SECURITY.md). In brief:
 - The derived view is memoised per data set, scale and hour. Lists use event delegation, and the conversation log
   is capped.
 - No polling: data refreshes only when the tab becomes visible again and the data is more than 30 minutes old.
-- No web fonts: the page uses system font stacks.
+- One web font, self-hosted: DM Serif Display (Latin subset only) for headlines; body text uses system font stacks.
 
 ## Testing
 
-381 tests in 23 files ([Vitest](https://vitest.dev) with jsdom), at 98.5% statement and 94.1% branch coverage.
+392 tests in 25 files ([Vitest](https://vitest.dev) with jsdom), at 98.5% statement and 93.8% branch coverage.
 CI enforces minimums of 90% and 85%.
 
-| Area | What is covered |
-| --- | --- |
-| AQI engine | Breakpoint boundaries for both scales, unit conversion and truncation, averaging and data completeness, CPCB's three-pollutant rule, category edges |
-| Forecast and advice | Best-window search (hours allowed, gaps, ties), daily summaries, trend detection, risk for each level and group, mask and window guidance |
-| Assistant | 26 phrasings mapped to intents, entity extraction, and the exact wording of answers for clean, unhealthy and hazardous air, future times and missing data |
-| API | Timeouts, cancellation, HTTP, parse and network errors, air quality and weather response validation (including partial hourly and daily blocks), input sanitising, caching, request merging, TTL |
-| Weather | WMO code mapping, joining hourly weather with hourly AQI, daily rows with AQI peaks, weather failure never blocking the AQI |
-| UI and app | Every render state, the city scene (layers, seeded layout, weather, time of day and smog level), the theme toggle, the gauge geometry and labels, the forecast line (gaps, tooltips, band colours), when the reveal plays and when it doesn't, count-up timing, scroll reveal, the typing indicator, reduced motion, the full search → select → ask flow, scale and profile changes, retry, geolocation outcomes, stale-response handling, XSS payloads rendered as text, persistence |
-| Accessibility | axe-core (WCAG 2.2 AA and best practice) on components and the whole page |
-| Security config | CSP identical in the build and the headers, only the APIs actually called allowed, no inline scripts or handlers in the HTML |
+| Area                | What is covered                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AQI engine          | Breakpoint boundaries for both scales, unit conversion and truncation, averaging and data completeness, CPCB's three-pollutant rule, category edges                                                                                                                                                                                                                                                                                                                                   |
+| Forecast and advice | Best-window search (hours allowed, gaps, ties), daily summaries, trend detection, risk for each level and group, mask and window guidance                                                                                                                                                                                                                                                                                                                                             |
+| Assistant           | 26 phrasings mapped to intents, entity extraction, and the exact wording of answers for clean, unhealthy and hazardous air, future times and missing data                                                                                                                                                                                                                                                                                                                             |
+| API                 | Timeouts, cancellation, HTTP, parse and network errors, air quality and weather response validation (including partial hourly and daily blocks), input sanitising, caching, request merging, TTL                                                                                                                                                                                                                                                                                      |
+| Weather             | WMO code mapping, joining hourly weather with hourly AQI, daily rows with AQI peaks, weather failure never blocking the AQI                                                                                                                                                                                                                                                                                                                                                           |
+| UI and app          | Every render state, the city scene (layers, seeded layout, weather, time of day and smog level), the theme toggle, the gauge geometry and labels, the forecast line (gaps, tooltips, band colours), when the reveal plays and when it doesn't, count-up timing, scroll reveal, the typing indicator, reduced motion, the full search → select → ask flow, scale and profile changes, retry, geolocation outcomes, stale-response handling, XSS payloads rendered as text, persistence |
+| Accessibility       | axe-core (WCAG 2.2 AA and best practice) on components and the whole page                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Security config     | CSP identical in the build and the headers, only the APIs actually called allowed, no inline scripts or handlers in the HTML                                                                                                                                                                                                                                                                                                                                                          |
+
+## Code quality
+
+- TypeScript in `strict` mode with `noUncheckedIndexedAccess`; no `any`, no type assertions in app code, and no lint or
+  type-check suppressions.
+- ESLint with `typescript-eslint` strict and stylistic type-checked rules. App code is also held to size limits: cyclomatic
+  complexity 12, 60 lines per function, 4 parameters, nesting depth 3 and 400 lines per file.
+- Prettier formatting, checked in CI.
+- Layered: pure domain logic (`src/domain`) has no DOM access, UI components are pure functions from data to nodes,
+  and controllers own side effects. Dependencies (network client, storage, clock, geolocation) are injected, so every
+  layer is tested without mocking globals.
 
 ## Project layout
 
@@ -180,14 +191,16 @@ CI enforces minimums of 90% and 85%.
 config/csp.ts          Content Security Policy shared by the build and the hosting headers
 index.html             Static, semantic page shell
 src/main.ts            Entry point: wires real browser dependencies into the app
-src/app.ts             Controller: events, state, rendering, focus management
+src/app.ts             Composition root: builds the store and connects the controllers
+src/controller/        Place search and loading, chat, rendering, events, preferences, view cache
 src/api/               HTTP, cache, Open-Meteo client and validation
 src/assistant/         Intent parser and grounded responder
 src/domain/            AQI engine, advice, forecast, units, time (pure functions)
 src/state/             Store, preferences, derived air view
 src/ui/                DOM helper, city scene, gauge, line chart, icons, motion and components
-src/styles.css         Design tokens and layout
-vercel.json            Security and caching headers
+src/styles/            Stylesheet partials (tokens, base, hero, scene, forecast, motion, ...) imported in order by index.css
+render.yaml            Render static-site Blueprint with security and caching headers
+vercel.json            Equivalent Vercel configuration (Git deployments off)
 ```
 
 ## Limitations and next steps

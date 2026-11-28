@@ -1,0 +1,180 @@
+/* Reveal choreography, scroll reveals and the pause control. */
+
+/*
+ * Motion
+ * A new reading plays one choreographed reveal (the controller adds
+ * .is-revealing); sections fade up once as they scroll into view.
+ */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes gauge-fill {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@keyframes knob-turn {
+  from {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+@keyframes loading-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.is-revealing .hero-copy > * {
+  animation: rise-in 700ms var(--ease-out) both;
+}
+.is-revealing .hero-copy > :nth-child(2) {
+  animation-delay: 80ms;
+}
+.is-revealing .hero-copy > :nth-child(3) {
+  animation-delay: 160ms;
+}
+.is-revealing .hero-copy > :nth-child(n + 4) {
+  animation-delay: 240ms;
+}
+
+.is-revealing .hero-aqi {
+  animation: rise-in 700ms 150ms var(--ease-out) both;
+}
+
+.is-revealing .gauge-progress {
+  animation: gauge-fill 1.4s 300ms var(--ease-out) both;
+}
+
+.is-revealing .gauge-knob {
+  animation: knob-turn 1.4s 300ms var(--ease-out) both;
+}
+
+.is-revealing .hero-meta {
+  animation: fade-in 600ms 700ms ease-out both;
+}
+
+.is-revealing .hour {
+  animation: rise-in 500ms var(--ease-out) both;
+}
+.is-revealing .hour:nth-child(2) {
+  animation-delay: 40ms;
+}
+.is-revealing .hour:nth-child(3) {
+  animation-delay: 80ms;
+}
+.is-revealing .hour:nth-child(4) {
+  animation-delay: 120ms;
+}
+.is-revealing .hour:nth-child(5) {
+  animation-delay: 160ms;
+}
+.is-revealing .hour:nth-child(6) {
+  animation-delay: 200ms;
+}
+.is-revealing .hour:nth-child(n + 7) {
+  animation-delay: 240ms;
+}
+
+.is-revealing .range-fill {
+  animation: grow-x 900ms 200ms var(--ease-out) both;
+}
+
+.is-revealing .pollutant {
+  animation: rise-in 550ms var(--ease-out) both;
+}
+.is-revealing .pollutant:nth-child(2) {
+  animation-delay: 70ms;
+}
+.is-revealing .pollutant:nth-child(3) {
+  animation-delay: 140ms;
+}
+.is-revealing .pollutant:nth-child(4) {
+  animation-delay: 210ms;
+}
+.is-revealing .pollutant:nth-child(5) {
+  animation-delay: 280ms;
+}
+.is-revealing .pollutant:nth-child(n + 6) {
+  animation-delay: 350ms;
+}
+
+.is-revealing .meter-fill {
+  animation: grow-x 1.1s 300ms var(--ease-out) both;
+}
+
+.is-revealing .chart-line {
+  stroke-dasharray: 1;
+  animation: draw 1.8s 200ms ease-in-out both;
+}
+
+.is-revealing .chart-area {
+  animation: fade-in 900ms 900ms ease-out both;
+}
+
+.is-revealing .chart-now {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 400ms 200ms var(--ease-out) both;
+}
+
+.is-revealing .chart-best,
+.is-revealing .chart-best-label {
+  animation: fade-in 500ms 1.4s ease-out both;
+}
+
+.reveal {
+  transition:
+    opacity 800ms var(--ease-out),
+    transform 800ms var(--ease-out);
+}
+
+.reveal:not(.in-view) {
+  opacity: 0;
+  transform: translateY(32px);
+}
+
+/* Pause control: stops every looping animation (WCAG 2.2.2). */
+.motion-paused .scene *,
+.motion-paused .live-dot::after,
+.motion-paused .chart-now-ring,
+.motion-paused .hero-aqi.is-loading .gauge-track {
+  animation-play-state: paused !important;
+}

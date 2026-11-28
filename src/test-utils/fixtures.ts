@@ -88,7 +88,12 @@ export const WEATHER: WeatherForecast = {
   },
   hourly: hourlyTimes().map((time, i) => {
     const hour = Number(time.slice(11, 13));
-    return { time, temperature: 14 + (i % 24) / 3, code: hour === 14 ? 61 : i % 7 === 0 ? 2 : 0, isDay: hour >= 7 && hour < 18 };
+    return {
+      time,
+      temperature: 14 + (i % 24) / 3,
+      code: hour === 14 ? 61 : i % 7 === 0 ? 2 : 0,
+      isDay: hour >= 7 && hour < 18,
+    };
   }),
   daily: ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'].map((date, i) => ({
     date,

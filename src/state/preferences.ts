@@ -1,4 +1,4 @@
-import { parsePlace, type Place } from '../api/openMeteo';
+import { isRecord, parsePlace, type Place } from '../api/openMeteo';
 import { isAqiStandardId, type AqiStandardId } from '../domain/aqi/standards';
 import { DEFAULT_PROFILE, isActivity, SENSITIVITY_GROUPS, type HealthProfile } from '../domain/profile';
 
@@ -30,29 +30,27 @@ export function defaultPreferences(standard: AqiStandardId): Preferences {
   return { standard, profile: DEFAULT_PROFILE, lastPlace: null, motionPaused: false, theme: 'light' };
 }
 
+function parseProfile(raw: unknown, fallback: HealthProfile): HealthProfile {
+  if (!isRecord(raw)) return fallback;
+  const storedGroups = raw.groups;
+  // Filtering the known list keeps a canonical order and drops unknown or duplicate entries.
+  const groups = Array.isArray(storedGroups)
+    ? SENSITIVITY_GROUPS.filter((group) => storedGroups.includes(group))
+    : fallback.groups;
+  const activity = isActivity(raw.activity) ? raw.activity : fallback.activity;
+  return { groups, activity };
+}
+
 /** Rebuilds preferences from untrusted stored JSON, keeping only valid fields. */
 export function parsePreferences(raw: unknown, fallback: Preferences): Preferences {
-  if (typeof raw !== 'object' || raw === null) return fallback;
-  const record = raw as Record<string, unknown>;
-
-  const standard = isAqiStandardId(record.standard) ? record.standard : fallback.standard;
-
-  let profile = fallback.profile;
-  if (typeof record.profile === 'object' && record.profile !== null) {
-    const stored = record.profile as Record<string, unknown>;
-    const storedGroups: unknown = stored.groups;
-    // Filtering the known list keeps a canonical order and drops unknown or duplicate entries.
-    const groups = Array.isArray(storedGroups)
-      ? SENSITIVITY_GROUPS.filter((group) => storedGroups.includes(group))
-      : fallback.profile.groups;
-    const activity = isActivity(stored.activity) ? stored.activity : fallback.profile.activity;
-    profile = { groups, activity };
-  }
-
-  const lastPlace = parsePlace(record.lastPlace) ?? fallback.lastPlace;
-  const motionPaused = typeof record.motionPaused === 'boolean' ? record.motionPaused : fallback.motionPaused;
-  const theme = isTheme(record.theme) ? record.theme : fallback.theme;
-  return { standard, profile, lastPlace, motionPaused, theme };
+  if (!isRecord(raw)) return fallback;
+  return {
+    standard: isAqiStandardId(raw.standard) ? raw.standard : fallback.standard,
+    profile: parseProfile(raw.profile, fallback.profile),
+    lastPlace: parsePlace(raw.lastPlace) ?? fallback.lastPlace,
+    motionPaused: typeof raw.motionPaused === 'boolean' ? raw.motionPaused : fallback.motionPaused,
+    theme: isTheme(raw.theme) ? raw.theme : fallback.theme,
+  };
 }
 
 /** Reads preferences; storage can be missing or throw (private mode, disabled cookies). */

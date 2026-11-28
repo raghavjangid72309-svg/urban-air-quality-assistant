@@ -45,14 +45,20 @@ describe('revealOnScroll', () => {
   it('shows everything at once when motion is reduced', () => {
     const { Observer } = fakeObserver();
     const target = section();
-    revealOnScroll([target], { IntersectionObserver: Observer, matchMedia: () => ({ matches: true }) as MediaQueryList });
+    revealOnScroll([target], {
+      IntersectionObserver: Observer,
+      matchMedia: () => ({ matches: true }) as MediaQueryList,
+    });
     expect(target.classList.contains('in-view')).toBe(true);
   });
 
   it('reveals each section once as it scrolls into view', () => {
     const fake = fakeObserver();
     const [first, second] = [section(), section()];
-    const cleanup = revealOnScroll([first, second], { IntersectionObserver: fake.Observer, matchMedia: () => motionOk });
+    const cleanup = revealOnScroll([first, second], {
+      IntersectionObserver: fake.Observer,
+      matchMedia: () => motionOk,
+    });
 
     expect(first.classList.contains('reveal')).toBe(true);
     expect(first.classList.contains('in-view')).toBe(false);

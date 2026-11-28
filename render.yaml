@@ -9,7 +9,7 @@ services:
     staticPublishPath: ./dist
     envVars:
       - key: NODE_VERSION
-        value: "24"
+        value: '24'
     headers:
       - path: /*
         name: Content-Security-Policy

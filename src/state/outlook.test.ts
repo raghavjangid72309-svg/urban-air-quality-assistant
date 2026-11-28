@@ -18,10 +18,21 @@ describe('hourlyOutlook', () => {
   it('joins weather and AQI for the same local hours, starting now', () => {
     const cells = hourlyOutlook(VIEW, WEATHER);
     expect(cells).toHaveLength(24);
-    expect(cells[0]).toMatchObject({ time: '2026-11-26T20:00', label: 'Now', aqi: 182, level: 4, weather: 'clear', isDay: false });
+    expect(cells[0]).toMatchObject({
+      time: '2026-11-26T20:00',
+      label: 'Now',
+      aqi: 182,
+      level: 4,
+      weather: 'clear',
+      isDay: false,
+    });
     expect(cells[1]?.label).toBe('21:00');
     // 14:00 tomorrow is rainy and in daylight in the fixture.
-    expect(cells.find((c) => c.time === '2026-11-27T14:00')).toMatchObject({ weather: 'rain', weatherLabel: 'Rain', isDay: true });
+    expect(cells.find((c) => c.time === '2026-11-27T14:00')).toMatchObject({
+      weather: 'rain',
+      weatherLabel: 'Rain',
+      isDay: true,
+    });
   });
 
   it('can be shorter than a day', () => {

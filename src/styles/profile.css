@@ -1,0 +1,92 @@
+/* "About you" form and footer. */
+
+/* Profile */
+
+.profile-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.groups legend {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  font-weight: 600;
+}
+
+.check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem 0.4rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--step--1);
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.check:hover {
+  border-color: var(--text);
+}
+
+.check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.check:has(input:checked) {
+  border-color: var(--inverse);
+  background: var(--inverse);
+  color: var(--inverse-text);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field select {
+  background: var(--surface);
+}
+
+/* Footer */
+
+.footer {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-6) var(--space-8);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.footer-brand {
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: var(--step-3);
+}
+
+.footer p {
+  max-width: 52rem;
+}

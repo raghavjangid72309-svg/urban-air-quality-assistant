@@ -30,7 +30,11 @@ export function renderPollutants(view: AirView | null): Node[] {
         el('h3', { class: 'pollutant-name' }, [el('abbr', { title: info.name }, [info.label])]),
         dominant && el('span', { class: 'badge' }, ['Main pollutant']),
       ]),
-      el('p', { class: 'pollutant-value' }, [el('span', { class: 'pollutant-number' }, [value]), ' ', el('span', { class: 'pollutant-unit' }, [unit])]),
+      el('p', { class: 'pollutant-value' }, [
+        el('span', { class: 'pollutant-number' }, [value]),
+        ' ',
+        el('span', { class: 'pollutant-unit' }, [unit]),
+      ]),
       el('span', { class: 'meter', 'aria-hidden': 'true' }, [fill]),
       el('p', { class: 'pollutant-index' }, [`Index ${sub.index}, ${sub.averagingHours}-hour average`]),
     ]);

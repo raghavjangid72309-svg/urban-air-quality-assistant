@@ -3,9 +3,7 @@ import { hoursFrom } from '../test-utils/fixtures';
 import { findBestWindow, forecastTrend, summariseDays, summariseRange } from './forecast';
 
 /** 24 hours from midnight; lowest values at 02:00 (night) and 13:00–14:00. */
-const DAY = [
-  60, 55, 20, 20, 50, 60, 80, 90, 100, 110, 120, 90, 70, 30, 32, 60, 80, 120, 150, 160, 150, 120, 90, 70,
-];
+const DAY = [60, 55, 20, 20, 50, 60, 80, 90, 100, 110, 120, 90, 70, 30, 32, 60, 80, 120, 150, 160, 150, 120, 90, 70];
 
 describe('findBestWindow', () => {
   const hours = hoursFrom('2026-11-26T00:00', DAY);
@@ -30,7 +28,10 @@ describe('findBestWindow', () => {
   });
 
   it('prefers the earlier of equal windows', () => {
-    const flat = hoursFrom('2026-11-26T00:00', Array.from({ length: 24 }, () => 40));
+    const flat = hoursFrom(
+      '2026-11-26T00:00',
+      Array.from({ length: 24 }, () => 40),
+    );
     expect(findBestWindow(flat)?.start).toBe('2026-11-26T06:00');
   });
 

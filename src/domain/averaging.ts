@@ -8,11 +8,7 @@ export const MIN_COVERAGE = 2 / 3;
  * Mean of the `window` values ending at `endIndex` (inclusive), skipping gaps.
  * Returns `null` when too few hours have data to give a fair average.
  */
-export function trailingMean(
-  series: readonly (number | null)[],
-  endIndex: number,
-  window: number,
-): number | null {
+export function trailingMean(series: readonly (number | null)[], endIndex: number, window: number): number | null {
   if (!Number.isInteger(window) || window < 1) {
     throw new RangeError(`window must be a positive integer, got ${window}`);
   }

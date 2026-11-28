@@ -19,7 +19,12 @@ const CURRENT_VARIABLES = [
   'wind_speed_10m',
 ] as const;
 const HOURLY_WEATHER = ['temperature_2m', 'weather_code', 'is_day'] as const;
-const DAILY_WEATHER = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max'] as const;
+const DAILY_WEATHER = [
+  'weather_code',
+  'temperature_2m_max',
+  'temperature_2m_min',
+  'precipitation_probability_max',
+] as const;
 
 export interface Place {
   readonly id: number;
@@ -77,10 +82,7 @@ export function sanitizeQuery(raw: string): string | null {
 
 export function isValidCoordinate(latitude: number, longitude: number): boolean {
   return (
-    Number.isFinite(latitude) &&
-    Number.isFinite(longitude) &&
-    Math.abs(latitude) <= 90 &&
-    Math.abs(longitude) <= 180
+    Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
   );
 }
 
@@ -113,7 +115,7 @@ export function buildAirQualityUrl(latitude: number, longitude: number): URL {
   return url;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const optionalText = (value: unknown): string | undefined => {
@@ -123,29 +125,42 @@ const optionalText = (value: unknown): string | undefined => {
 };
 
 /** Validates one place, from the geocoding API or from saved preferences. */
-export function parsePlace(value: unknown): Place | null {
-  if (!isRecord(value)) return null;
-  const { id, latitude, longitude } = value;
-  const name = optionalText(value.name);
-  if (typeof id !== 'number' || !Number.isSafeInteger(id) || name === undefined) return null;
-  if (typeof latitude !== 'number' || typeof longitude !== 'number' || !isValidCoordinate(latitude, longitude)) {
-    return null;
-  }
+const MAX_UTC_OFFSET_SECONDS = 14 * 3600;
 
+interface Coordinates {
+  readonly latitude: number;
+  readonly longitude: number;
+}
+
+/** Valid coordinates from untrusted values, or `null`. */
+function coordinatesOf(latitude: unknown, longitude: unknown): Coordinates | null {
+  return typeof latitude === 'number' && typeof longitude === 'number' && isValidCoordinate(latitude, longitude)
+    ? { latitude, longitude }
+    : null;
+}
+
+/** Two-letter ISO country code in upper case, from either the API or our saved shape. */
+function countryCodeOf(value: Record<string, unknown>): string | undefined {
+  const raw = optionalText(value.countryCode ?? value.country_code);
+  return raw && /^[A-Za-z]{2}$/.test(raw) ? raw.toUpperCase() : undefined;
+}
+
+/** Optional descriptive fields, omitted when empty. */
+function placeDetails(value: Record<string, unknown>): Pick<Place, 'admin1' | 'country' | 'countryCode'> {
   const admin1 = optionalText(value.admin1);
   const country = optionalText(value.country);
-  const rawCode = optionalText(value.countryCode ?? value.country_code);
-  const countryCode = rawCode && /^[A-Za-z]{2}$/.test(rawCode) ? rawCode.toUpperCase() : undefined;
+  const countryCode = countryCodeOf(value);
+  return { ...(admin1 && { admin1 }), ...(country && { country }), ...(countryCode && { countryCode }) };
+}
 
-  return {
-    id,
-    name,
-    latitude,
-    longitude,
-    ...(admin1 && { admin1 }),
-    ...(country && { country }),
-    ...(countryCode && { countryCode }),
-  };
+/** Validates one place, from the geocoding API or from saved preferences. */
+export function parsePlace(value: unknown): Place | null {
+  if (!isRecord(value)) return null;
+  const { id } = value;
+  const name = optionalText(value.name);
+  const coordinates = coordinatesOf(value.latitude, value.longitude);
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || name === undefined || !coordinates) return null;
+  return { id, name, ...coordinates, ...placeDetails(value) };
 }
 
 export function parsePlaces(payload: unknown): Place[] {
@@ -177,36 +192,47 @@ function parseNumberSeries(value: unknown, length: number): (number | null)[] | 
   return series;
 }
 
-export function parseAirQuality(payload: unknown): AirQualityData {
-  const invalid = (detail: string) => new ApiError('invalid', `Unexpected air quality response: ${detail}`);
-  if (!isRecord(payload)) throw invalid('not an object');
+const invalidAirQuality = (detail: string) => new ApiError('invalid', `Unexpected air quality response: ${detail}`);
 
-  const { latitude, longitude, timezone, utc_offset_seconds: utcOffsetSeconds, hourly } = payload;
-  if (typeof latitude !== 'number' || typeof longitude !== 'number' || !isValidCoordinate(latitude, longitude)) {
-    throw invalid('coordinates');
+function readUtcOffset(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || Math.abs(value) > MAX_UTC_OFFSET_SECONDS) {
+    throw invalidAirQuality('UTC offset');
   }
-  if (typeof utcOffsetSeconds !== 'number' || !Number.isInteger(utcOffsetSeconds) || Math.abs(utcOffsetSeconds) > 14 * 3600) {
-    throw invalid('UTC offset');
-  }
-  if (!isRecord(hourly) || !Array.isArray(hourly.time)) throw invalid('hourly data');
+  return value;
+}
 
-  const times = hourly.time as unknown[];
-  if (times.length === 0 || times.length > MAX_HOURS || !times.every(isLocalIso)) throw invalid('times');
+/** The hourly block and its time axis. */
+function readHourly(value: unknown): { hourly: Record<string, unknown>; times: string[] } {
+  if (!isRecord(value) || !Array.isArray(value.time)) throw invalidAirQuality('hourly data');
+  const times: unknown[] = value.time;
+  if (times.length === 0 || times.length > MAX_HOURS || !times.every(isLocalIso)) throw invalidAirQuality('times');
+  return { hourly: value, times };
+}
 
+/** Keeps each pollutant whose series is well formed and has at least one value. */
+function readSeries(hourly: Record<string, unknown>, length: number): PollutantSeries {
   const series: PollutantSeries = {};
   for (const [pollutant, variable] of Object.entries(HOURLY_VARIABLES) as [PollutantId, string][]) {
-    const values = parseNumberSeries(hourly[variable], times.length);
+    const values = parseNumberSeries(hourly[variable], length);
     if (values?.some((v) => v !== null)) series[pollutant] = values;
   }
-  if (Object.keys(series).length === 0) throw invalid('no pollutant data');
+  if (Object.keys(series).length === 0) throw invalidAirQuality('no pollutant data');
+  return series;
+}
 
+export function parseAirQuality(payload: unknown): AirQualityData {
+  if (!isRecord(payload)) throw invalidAirQuality('not an object');
+  const coordinates = coordinatesOf(payload.latitude, payload.longitude);
+  if (!coordinates) throw invalidAirQuality('coordinates');
+
+  const utcOffsetSeconds = readUtcOffset(payload.utc_offset_seconds);
+  const { hourly, times } = readHourly(payload.hourly);
   return {
-    latitude,
-    longitude,
-    timezone: optionalText(timezone) ?? 'UTC',
+    ...coordinates,
+    timezone: optionalText(payload.timezone) ?? 'UTC',
     utcOffsetSeconds,
     times,
-    series,
+    series: readSeries(hourly, times.length),
   };
 }
 
@@ -240,7 +266,10 @@ function rows<T>(block: unknown, keys: readonly string[], build: (time: string, 
     if (typeof time !== 'string') return;
     const values = columns.map((column) => (column as unknown[])[index]);
     if (!values.every((value) => value === null || typeof value === 'number')) return;
-    const row = build(time, values.map((value) => (typeof value === 'number' ? value : Number.NaN)));
+    const row = build(
+      time,
+      values.map((value) => (typeof value === 'number' ? value : Number.NaN)),
+    );
     if (row) result.push(row);
   });
   return result;

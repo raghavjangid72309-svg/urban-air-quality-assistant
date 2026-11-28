@@ -46,9 +46,11 @@ export function renderForecast(view: AirView | null): Node[] {
 
   return [
     el('p', { class: 'forecast-summary' }, [summary]),
-    el('div', { class: 'chart-scroll', tabindex: 0, role: 'region', 'aria-label': 'Forecast chart, scrolls sideways' }, [
-      forecastChart(forecast, standard, best, summary, today),
-    ]),
+    el(
+      'div',
+      { class: 'chart-scroll', tabindex: 0, role: 'region', 'aria-label': 'Forecast chart, scrolls sideways' },
+      [forecastChart({ hours: forecast, standard, best, summary, today })],
+    ),
     el('details', { class: 'forecast-table' }, [
       el('summary', {}, ['Show hourly figures']),
       el('div', { class: 'table-scroll' }, [

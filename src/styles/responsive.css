@@ -1,0 +1,81 @@
+/* Breakpoints, reduced motion and forced colours. Loaded last so it can override. */
+
+/* On narrower screens the scene becomes a banner behind the city and weather,
+   fading into a dark base that carries the AQI card. */
+@media (max-width: 55.99rem) {
+  .hero {
+    min-height: 0;
+    background: #161d2b;
+  }
+
+  .hero-scene,
+  .hero-scrim {
+    bottom: auto;
+    height: 34rem;
+  }
+
+  .hero-scrim {
+    background:
+      linear-gradient(90deg, rgb(8 10 20 / 0.5) 0%, rgb(8 10 20 / 0.1) 70%),
+      linear-gradient(0deg, #161d2b 0%, rgb(22 29 43 / 0) 38%);
+  }
+
+  .hero-aqi {
+    justify-self: stretch;
+  }
+}
+
+@media (max-width: 40rem) {
+  .topbar-actions {
+    width: 100%;
+  }
+
+  .topbar-actions > #locate {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* No looping motion: the scene becomes a still illustration. */
+  .scene *,
+  .live-dot::after,
+  .chart-now-ring,
+  .hero[aria-busy='true']::after {
+    animation: none !important;
+  }
+
+  .motion-toggle {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hero-scene,
+  .hero-scrim {
+    display: none;
+  }
+
+  .hero {
+    border: 1px solid CanvasText;
+  }
+
+  .gauge-progress,
+  .chart-line {
+    stroke: CanvasText;
+  }
+
+  .meter-fill,
+  .range-fill {
+    background: CanvasText;
+  }
+}

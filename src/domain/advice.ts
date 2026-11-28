@@ -80,7 +80,8 @@ export const GROUP_TIPS: Readonly<Record<SensitivityGroup, string>> = {
   child: 'Choose indoor play. Children breathe more air for their size, so they take in more pollution.',
   older: 'Plan outings for the cleanest hours and avoid strenuous effort.',
   pregnant: 'Limit time outdoors in polluted air and avoid busy roads where you can.',
-  outdoorWorker: 'Schedule heavy tasks for the cleanest hours, take breaks indoors, and ask your employer about respirators.',
+  outdoorWorker:
+    'Schedule heavy tasks for the cleanest hours, take breaks indoors, and ask your employer about respirators.',
 };
 
 const COMMUTE_TIP = 'Pick quieter streets away from heavy traffic, and set car ventilation to recirculate.';

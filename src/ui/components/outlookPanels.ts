@@ -20,14 +20,19 @@ export function renderHourly(cells: readonly HourCell[]): Node[] {
       el('span', { class: 'hour-temp' }, [cell.temperature === null ? '–' : formatTemperature(cell.temperature)]),
       cell.aqi === null
         ? el('span', { class: 'hour-aqi' }, ['–'])
-        : el('span', { class: `hour-aqi level-${cell.level ?? 0}` }, [el('span', { class: 'visually-hidden' }, ['AQI ']), cell.aqi]),
+        : el('span', { class: `hour-aqi level-${cell.level ?? 0}` }, [
+            el('span', { class: 'visually-hidden' }, ['AQI ']),
+            cell.aqi,
+          ]),
     ]),
   );
 
   return [
-    el('div', { class: 'hourly-scroll', tabindex: 0, role: 'region', 'aria-label': 'Hourly forecast, scrolls sideways' }, [
-      el('ol', { class: 'hourly' }, items),
-    ]),
+    el(
+      'div',
+      { class: 'hourly-scroll', tabindex: 0, role: 'region', 'aria-label': 'Hourly forecast, scrolls sideways' },
+      [el('ol', { class: 'hourly' }, items)],
+    ),
   ];
 }
 
@@ -51,11 +56,19 @@ export function renderDaily(rows: readonly DayRow[]): Node[] {
       el('span', { class: 'day-weather' }, [
         weatherIcon(row.weather, true, 'icon day-icon'),
         el('span', { class: 'visually-hidden' }, [row.weatherLabel]),
-        row.rainChance !== null && row.rainChance >= 20 && el('span', { class: 'day-rain' }, [`${Math.round(row.rainChance)}%`]),
+        row.rainChance !== null &&
+          row.rainChance >= 20 &&
+          el('span', { class: 'day-rain' }, [`${Math.round(row.rainChance)}%`]),
       ]),
-      el('span', { class: 'day-min' }, [el('span', { class: 'visually-hidden' }, ['Low ']), formatTemperature(row.min)]),
+      el('span', { class: 'day-min' }, [
+        el('span', { class: 'visually-hidden' }, ['Low ']),
+        formatTemperature(row.min),
+      ]),
       el('span', { class: 'range', 'aria-hidden': 'true' }, [fill]),
-      el('span', { class: 'day-max' }, [el('span', { class: 'visually-hidden' }, ['High ']), formatTemperature(row.max)]),
+      el('span', { class: 'day-max' }, [
+        el('span', { class: 'visually-hidden' }, ['High ']),
+        formatTemperature(row.max),
+      ]),
       row.aqiPeak === null
         ? el('span', { class: 'day-aqi' })
         : el('span', { class: `day-aqi level-${row.aqiLevel ?? 0}` }, [`AQI ${row.aqiPeak}`]),
@@ -64,6 +77,9 @@ export function renderDaily(rows: readonly DayRow[]): Node[] {
 
   return [
     el('ul', { class: 'daily' }, items),
-    el('p', { class: 'daily-note' }, [icon('clock'), 'AQI shows the worst hour of each day the air quality forecast covers.']),
+    el('p', { class: 'daily-note' }, [
+      icon('clock'),
+      'AQI shows the worst hour of each day the air quality forecast covers.',
+    ]),
   ];
 }

@@ -61,145 +61,202 @@ function runs(hours: readonly HourlyAqi[]): { index: number; value: number }[][]
   return result;
 }
 
+export interface ChartOptions {
+  readonly hours: readonly HourlyAqi[];
+  readonly standard: AqiStandard;
+  /** Window to highlight as the best time, if any. */
+  readonly best: TimeWindow | null;
+  /** Text alternative for the whole chart. */
+  readonly summary: string;
+  /** Local date at the place, to name days relative to it. */
+  readonly today: string;
+}
+
+/** Scales and ids shared by every part of one chart. */
+interface Geometry {
+  readonly width: number;
+  readonly height: number;
+  readonly base: number;
+  readonly max: number;
+  readonly x: (index: number) => number;
+  readonly y: (value: number) => number;
+  readonly id: (name: string) => string;
+}
+
+function geometry(hours: readonly HourlyAqi[], standard: AqiStandard): Geometry {
+  chartCount += 1;
+  const count = chartCount;
+  const base = TOP + PLOT_HEIGHT;
+  const max = axisMax(
+    standard,
+    hours.flatMap((h) => (h.value === null ? [] : [h.value])),
+  );
+  return {
+    width: LEFT + Math.max(1, hours.length - 1) * STEP + RIGHT,
+    height: base + BOTTOM,
+    base,
+    max,
+    x: (index) => LEFT + index * STEP,
+    y: (value) => base - (Math.min(value, max) / max) * PLOT_HEIGHT,
+    id: (name) => `chart-${name}-${count}`,
+  };
+}
+
+/** Line gradient (one colour per AQI band, by height) and the soft area gradient. */
+function gradients(geo: Geometry, standard: AqiStandard): Node {
+  const stops = standard.categories
+    .filter((c) => c.min < geo.max)
+    .flatMap((c) => [
+      svg('stop', { class: `chart-stop level-${c.level}`, offset: (c.min / geo.max).toFixed(4) }),
+      svg('stop', { class: `chart-stop level-${c.level}`, offset: (Math.min(c.max, geo.max) / geo.max).toFixed(4) }),
+    ]);
+  return svg('defs', {}, [
+    svg(
+      'linearGradient',
+      { id: geo.id('line'), gradientUnits: 'userSpaceOnUse', x1: 0, y1: geo.base, x2: 0, y2: TOP },
+      stops,
+    ),
+    svg('linearGradient', { id: geo.id('area'), x1: 0, y1: 0, x2: 0, y2: 1 }, [
+      svg('stop', { class: 'chart-area-top', offset: 0 }),
+      svg('stop', { class: 'chart-area-bottom', offset: 1 }),
+    ]),
+  ]);
+}
+
+/** Category boundaries as reference lines, up to and including the top of the axis. */
+function gridLines(geo: Geometry, standard: AqiStandard): Node[] {
+  return standard.categories
+    .filter((category) => category.max <= geo.max)
+    .flatMap((category) => {
+      const lineY = geo.y(category.max);
+      return [
+        svg('line', { class: 'chart-grid', x1: LEFT, x2: geo.width - RIGHT, y1: lineY, y2: lineY }),
+        svg('text', { class: 'chart-axis', x: LEFT - 8, y: lineY + 3, 'text-anchor': 'end' }, [category.max]),
+      ];
+    });
+}
+
+function bestBand(geo: Geometry, hours: readonly HourlyAqi[], best: TimeWindow | null): Node[] {
+  if (!best) return [];
+  const startIndex = hours.findIndex((h) => h.time === best.start);
+  if (startIndex < 0) return [];
+  const endIndex = hours.findIndex((h) => h.time === best.end);
+  const last = endIndex > startIndex ? endIndex : hours.length - 1;
+  const left = geo.x(startIndex) - STEP / 2;
+  return [
+    svg('rect', {
+      class: 'chart-best',
+      x: left,
+      y: TOP - 10,
+      width: (last - startIndex + 1) * STEP,
+      height: PLOT_HEIGHT + 10,
+      rx: 6,
+    }),
+    svg('text', { class: 'chart-best-label', x: left + 4, y: TOP - 1 }, ['Best time']),
+  ];
+}
+
+/** One smooth line and area per run of consecutive hours; isolated hours become dots. */
+function series(geo: Geometry, hours: readonly HourlyAqi[]): Node[] {
+  return runs(hours).flatMap((run) => {
+    const points: Point[] = run.map(({ index, value }) => [geo.x(index), geo.y(value)]);
+    const [first] = points;
+    const last = points.at(-1);
+    if (!first || !last) return [];
+    if (points.length === 1) return [svg('circle', { class: 'chart-point', cx: first[0], cy: first[1], r: 3 })];
+    const line = smoothPath(points, TOP, geo.base);
+    return [
+      svg('path', {
+        class: 'chart-area',
+        d: `${line} L${fmt(last[0])} ${geo.base} L${fmt(first[0])} ${geo.base} Z`,
+        fill: `url(#${geo.id('area')})`,
+      }),
+      svg('path', { class: 'chart-line', d: line, stroke: `url(#${geo.id('line')})`, pathLength: 1 }),
+    ];
+  });
+}
+
+/** Pulsing marker on the current hour. */
+function nowMarker(geo: Geometry, hours: readonly HourlyAqi[]): Node[] {
+  const value = hours[0]?.value ?? null;
+  if (value === null) return [];
+  return [
+    svg('circle', { class: 'chart-now-ring', cx: geo.x(0), cy: geo.y(value), r: 9 }),
+    svg('circle', { class: 'chart-now', cx: geo.x(0), cy: geo.y(value), r: 4.5 }),
+  ];
+}
+
+/** Clock times every six hours, and day names at midnight (and at the start, unless a day begins soon). */
+function axisLabels(geo: Geometry, hours: readonly HourlyAqi[], today: string): Node[] {
+  const firstMidnight = hours.findIndex((h) => localHour(h.time) === 0);
+  const labelFirstDay = firstMidnight < 0 || firstMidnight >= 6;
+  return hours.flatMap((hour, index) => {
+    const hourOfDay = localHour(hour.time);
+    const labels: Node[] = [];
+    if (hourOfDay % 6 === 0) {
+      labels.push(
+        svg('text', { class: 'chart-axis', x: geo.x(index), y: geo.base + 18, 'text-anchor': 'middle' }, [
+          formatClock(hour.time),
+        ]),
+      );
+    }
+    if (hourOfDay === 0 || (index === 0 && labelFirstDay)) {
+      const day = formatDay(localDate(hour.time), today);
+      const anchor = index === 0 ? 'start' : 'middle';
+      labels.push(
+        svg('text', { class: 'chart-day', x: geo.x(index), y: geo.base + 34, 'text-anchor': anchor }, [
+          day.charAt(0).toUpperCase() + day.slice(1),
+        ]),
+      );
+    }
+    return labels;
+  });
+}
+
+/** Invisible column per hour: hover highlight and a native tooltip with the value. */
+function hoverTargets(geo: Geometry, { hours, standard, today }: ChartOptions): Node[] {
+  return hours.map((hour, index) => {
+    const label =
+      hour.value === null
+        ? 'no data'
+        : `${standard.shortName} ${hour.value}, ${categoryFor(standard, hour.value).label}`;
+    return svg(
+      'rect',
+      { class: 'chart-hit', x: geo.x(index) - STEP / 2, y: TOP - 10, width: STEP, height: PLOT_HEIGHT + 10 },
+      [svg('title', {}, [`${formatWhen(hour.time, today)}: ${label}`])],
+    );
+  });
+}
+
 /**
  * Hourly AQI forecast as a smooth line whose colour follows the AQI bands, over
  * a soft area. It is exposed to assistive technology as one image with a text
  * summary; the same figures are offered as a table next to it. Each hour also
  * has a native tooltip for pointer users.
  */
-export function forecastChart(
-  hours: readonly HourlyAqi[],
-  standard: AqiStandard,
-  best: TimeWindow | null,
-  summary: string,
-  today: string,
-): SVGSVGElement {
-  chartCount += 1;
-  const id = (name: string) => `chart-${name}-${chartCount}`;
-
-  const width = LEFT + Math.max(1, hours.length - 1) * STEP + RIGHT;
-  const height = TOP + PLOT_HEIGHT + BOTTOM;
-  const base = TOP + PLOT_HEIGHT;
-  const known = hours.flatMap((h) => (h.value === null ? [] : [h.value]));
-  const max = axisMax(standard, known);
-  const x = (index: number) => LEFT + index * STEP;
-  const y = (value: number) => base - (Math.min(value, max) / max) * PLOT_HEIGHT;
-
-  const root = svg('svg', {
-    class: 'chart',
-    viewBox: `0 0 ${width} ${height}`,
-    width,
-    height,
-    role: 'img',
-    'aria-labelledby': `${id('title')} ${id('desc')}`,
-  });
-  root.append(
-    svg('title', { id: id('title') }, [`Hourly ${standard.shortName} forecast`]),
-    svg('desc', { id: id('desc') }, [summary]),
+export function forecastChart(options: ChartOptions): SVGSVGElement {
+  const { hours, standard, best, summary, today } = options;
+  const geo = geometry(hours, standard);
+  return svg(
+    'svg',
+    {
+      class: 'chart',
+      viewBox: `0 0 ${geo.width} ${geo.height}`,
+      width: geo.width,
+      height: geo.height,
+      role: 'img',
+      'aria-labelledby': `${geo.id('title')} ${geo.id('desc')}`,
+    },
+    [
+      svg('title', { id: geo.id('title') }, [`Hourly ${standard.shortName} forecast`]),
+      svg('desc', { id: geo.id('desc') }, [summary]),
+      gradients(geo, standard),
+      ...gridLines(geo, standard),
+      ...bestBand(geo, hours, best),
+      ...series(geo, hours),
+      ...nowMarker(geo, hours),
+      ...axisLabels(geo, hours, today),
+      ...hoverTargets(geo, options),
+    ],
   );
-
-  // The line's colour changes with its height: each AQI band gets its own colour.
-  const lineStops = standard.categories
-    .filter((c) => c.min < max)
-    .flatMap((c) => [
-      svg('stop', { class: `chart-stop level-${c.level}`, offset: (c.min / max).toFixed(4) }),
-      svg('stop', { class: `chart-stop level-${c.level}`, offset: (Math.min(c.max, max) / max).toFixed(4) }),
-    ]);
-  root.append(
-    svg('defs', {}, [
-      svg('linearGradient', { id: id('line'), gradientUnits: 'userSpaceOnUse', x1: 0, y1: base, x2: 0, y2: TOP }, lineStops),
-      svg('linearGradient', { id: id('area'), x1: 0, y1: 0, x2: 0, y2: 1 }, [
-        svg('stop', { class: 'chart-area-top', offset: 0 }),
-        svg('stop', { class: 'chart-area-bottom', offset: 1 }),
-      ]),
-    ]),
-  );
-
-  // Category boundaries as reference lines, up to and including the top of the axis.
-  for (const category of standard.categories) {
-    if (category.max > max) break;
-    const lineY = y(category.max);
-    root.append(
-      svg('line', { class: 'chart-grid', x1: LEFT, x2: width - RIGHT, y1: lineY, y2: lineY }),
-      svg('text', { class: 'chart-axis', x: LEFT - 8, y: lineY + 3, 'text-anchor': 'end' }, [category.max]),
-    );
-  }
-
-  if (best) {
-    const startIndex = hours.findIndex((h) => h.time === best.start);
-    const endIndex = hours.findIndex((h) => h.time === best.end);
-    if (startIndex >= 0) {
-      const last = endIndex > startIndex ? endIndex : hours.length - 1;
-      root.append(
-        svg('rect', {
-          class: 'chart-best',
-          x: x(startIndex) - STEP / 2,
-          y: TOP - 10,
-          width: (last - startIndex) * STEP + STEP,
-          height: PLOT_HEIGHT + 10,
-          rx: 6,
-        }),
-        svg('text', { class: 'chart-best-label', x: x(startIndex) - STEP / 2 + 4, y: TOP - 1 }, ['Best time']),
-      );
-    }
-  }
-
-  for (const run of runs(hours)) {
-    const points: Point[] = run.map(({ index, value }) => [x(index), y(value)]);
-    const [firstPoint] = points;
-    const lastPoint = points.at(-1);
-    if (!firstPoint || !lastPoint) continue;
-    if (points.length === 1) {
-      root.append(svg('circle', { class: 'chart-point', cx: firstPoint[0], cy: firstPoint[1], r: 3 }));
-      continue;
-    }
-    const line = smoothPath(points, TOP, base);
-    root.append(
-      svg('path', {
-        class: 'chart-area',
-        d: `${line} L${fmt(lastPoint[0])} ${base} L${fmt(firstPoint[0])} ${base} Z`,
-        fill: `url(#${id('area')})`,
-      }),
-      svg('path', { class: 'chart-line', d: line, stroke: `url(#${id('line')})`, pathLength: 1 }),
-    );
-  }
-
-  // "Now" marker on the first hour.
-  const nowValue = hours[0]?.value ?? null;
-  if (nowValue !== null) {
-    root.append(
-      svg('circle', { class: 'chart-now-ring', cx: x(0), cy: y(nowValue), r: 9 }),
-      svg('circle', { class: 'chart-now', cx: x(0), cy: y(nowValue), r: 4.5 }),
-    );
-  }
-
-  // Axis labels.
-  const firstMidnight = hours.findIndex((h) => localHour(h.time) === 0);
-  const labelFirstDay = firstMidnight < 0 || firstMidnight >= 6;
-  hours.forEach((hour, index) => {
-    const hourOfDay = localHour(hour.time);
-    if (hourOfDay % 6 === 0) {
-      root.append(svg('text', { class: 'chart-axis', x: x(index), y: base + 18, 'text-anchor': 'middle' }, [formatClock(hour.time)]));
-    }
-    if (hourOfDay === 0 || (index === 0 && labelFirstDay)) {
-      const day = formatDay(localDate(hour.time), today);
-      root.append(
-        svg('text', { class: 'chart-day', x: x(index), y: base + 34, 'text-anchor': index === 0 ? 'start' : 'middle' }, [
-          day.charAt(0).toUpperCase() + day.slice(1),
-        ]),
-      );
-    }
-  });
-
-  // Invisible column per hour: hover highlight and a native tooltip with the value.
-  hours.forEach((hour, index) => {
-    const label = hour.value === null ? 'no data' : `${standard.shortName} ${hour.value}, ${categoryFor(standard, hour.value).label}`;
-    root.append(
-      svg('rect', { class: 'chart-hit', x: x(index) - STEP / 2, y: TOP - 10, width: STEP, height: PLOT_HEIGHT + 10 }, [
-        svg('title', {}, [`${formatWhen(hour.time, today)}: ${label}`]),
-      ]),
-    );
-  });
-
-  return root;
 }

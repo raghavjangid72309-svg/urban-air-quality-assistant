@@ -11,7 +11,12 @@ export function chatMessage(speaker: Speaker, message: string | AssistantReply):
   return el('div', { class: `message message-${speaker}` }, [
     el('p', { class: 'visually-hidden' }, [speaker === 'user' ? 'You asked:' : 'AirWise:']),
     el('p', {}, [text]),
-    points.length > 0 && el('ul', {}, points.map((point) => el('li', {}, [point]))),
+    points.length > 0 &&
+      el(
+        'ul',
+        {},
+        points.map((point) => el('li', {}, [point])),
+      ),
   ]);
 }
 
@@ -25,5 +30,7 @@ export function typingIndicator(): HTMLElement {
 }
 
 export function suggestionButtons(questions: readonly string[]): HTMLButtonElement[] {
-  return questions.map((question) => el('button', { type: 'button', class: 'chip', 'data-question': question }, [question]));
+  return questions.map((question) =>
+    el('button', { type: 'button', class: 'chip', 'data-question': question }, [question]),
+  );
 }

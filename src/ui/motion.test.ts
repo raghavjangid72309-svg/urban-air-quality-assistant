@@ -38,7 +38,7 @@ describe('animateNumber', () => {
   it('counts up with easing and lands on the final value', () => {
     const { win, tick, pending } = fakeWindow();
     const node = document.createElement('span');
-    animateNumber(node, 0, 200, win, 1000);
+    animateNumber(node, { from: 0, to: 200, win, durationMs: 1000 });
     expect(node.textContent).toBe('0');
 
     tick(0);
@@ -54,7 +54,7 @@ describe('animateNumber', () => {
   it('counts down too', () => {
     const { win, tick } = fakeWindow();
     const node = document.createElement('span');
-    animateNumber(node, 300, 120, win, 100);
+    animateNumber(node, { from: 300, to: 120, win, durationMs: 100 });
     tick(0);
     tick(100);
     expect(node.textContent).toBe('120');
@@ -63,7 +63,7 @@ describe('animateNumber', () => {
   it('can be stopped early and still shows the final value', () => {
     const { win, tick, pending } = fakeWindow();
     const node = document.createElement('span');
-    const stop = animateNumber(node, 0, 80, win, 1000);
+    const stop = animateNumber(node, { from: 0, to: 80, win, durationMs: 1000 });
     tick(0);
     stop();
     expect(node.textContent).toBe('80');
@@ -74,13 +74,23 @@ describe('animateNumber', () => {
     const request = vi.fn();
     const node = document.createElement('span');
 
-    animateNumber(node, 0, 42, { ...fakeWindow(true).win, requestAnimationFrame: request }, 1000);
+    animateNumber(node, {
+      from: 0,
+      to: 42,
+      win: { ...fakeWindow(true).win, requestAnimationFrame: request },
+      durationMs: 1000,
+    });
     expect(node.textContent).toBe('42');
 
-    animateNumber(node, 0, 43, {}, 1000);
+    animateNumber(node, { from: 0, to: 43, win: {}, durationMs: 1000 });
     expect(node.textContent).toBe('43');
 
-    animateNumber(node, 44, 44, { ...fakeWindow(false).win, requestAnimationFrame: request }, 1000);
+    animateNumber(node, {
+      from: 44,
+      to: 44,
+      win: { ...fakeWindow(false).win, requestAnimationFrame: request },
+      durationMs: 1000,
+    });
     expect(node.textContent).toBe('44');
     expect(request).not.toHaveBeenCalled();
   });

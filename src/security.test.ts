@@ -29,7 +29,13 @@ describe('content security policy', () => {
 describe('Render blueprint', () => {
   it('sends the same CSP and defensive headers as the build', () => {
     expect(render).toContain(`value: "${CONTENT_SECURITY_POLICY_HEADER}"`);
-    for (const name of ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy', 'Strict-Transport-Security']) {
+    for (const name of [
+      'X-Content-Type-Options',
+      'X-Frame-Options',
+      'Referrer-Policy',
+      'Permissions-Policy',
+      'Strict-Transport-Security',
+    ]) {
       expect(render).toContain(`name: ${name}`);
     }
     expect(render).toMatch(/staticPublishPath: \.\/dist/);

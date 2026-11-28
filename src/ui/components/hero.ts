@@ -111,7 +111,8 @@ export function weatherSummary(weather: WeatherForecast): HTMLElement {
       formatTemperature(current.temperature),
     ]),
     el('p', { class: 'hero-condition' }, [weatherIcon(kind, current.isDay), label]),
-    today && el('p', { class: 'hero-range' }, [`H ${formatTemperature(today.max)}   L ${formatTemperature(today.min)}`]),
+    today &&
+      el('p', { class: 'hero-range' }, [`H ${formatTemperature(today.max)}   L ${formatTemperature(today.min)}`]),
     el('ul', { class: 'weather-stats', 'aria-label': 'Weather details' }, [
       el('li', {}, [icon('thermometer'), `Feels like ${formatTemperature(current.feelsLike)}`]),
       el('li', {}, [icon('droplet'), `Humidity ${Math.round(current.humidity)}%`]),
@@ -120,7 +121,12 @@ export function weatherSummary(weather: WeatherForecast): HTMLElement {
   ]);
 }
 
-function copy(place: Place, current: AqiResult | null, weather: WeatherForecast | null, extra: Node[] = []): HTMLElement {
+function copy(
+  place: Place,
+  current: AqiResult | null,
+  weather: WeatherForecast | null,
+  extra: Node[] = [],
+): HTMLElement {
   const detail = placeDetail(place);
   return el('div', { class: 'hero-copy' }, [
     current &&
@@ -145,61 +151,26 @@ function emptyAqiPanel(standard: AqiStandard, state: 'idle' | 'loading', caption
   ]);
 }
 
-/** Content laid over the city scene, for each loading state. */
-export function renderHero({ status, standard, place, view, weather, profile, error }: HeroProps): HeroContent {
-  if (!place) {
-    return {
-      level: 0,
-      nodes: [
-        el('div', { class: 'hero-copy' }, [
-          heading('See the air where you are'),
-          el('p', { class: 'hero-lede' }, [
-            'Live air quality and weather for any city, a 48-hour outlook, and plain advice for your day.',
-          ]),
-        ]),
-        emptyAqiPanel(standard, 'idle', 'Search a city to see its AQI'),
-      ],
-    };
-  }
+const lede = (text: string) => el('p', { class: 'hero-lede' }, [text]);
 
-  if (status === 'loading') {
-    return {
-      level: 0,
-      nodes: [
-        copy(place, null, null, [el('p', { class: 'hero-lede' }, ['Loading air quality…'])]),
-        emptyAqiPanel(standard, 'loading', 'Measuring the air…'),
-      ],
-    };
-  }
+/** No reading to show: always level 0. */
+const neutral = (...nodes: Node[]): HeroContent => ({ level: 0, nodes });
 
-  if (status === 'error') {
-    return {
-      level: 0,
-      nodes: [
-        copy(place, null, weather, [
-          el('p', { class: 'hero-lede' }, [error ?? 'Air quality could not be loaded.']),
-          el('button', { type: 'button', class: 'button', 'data-action': 'retry' }, ['Try again']),
-        ]),
-      ],
-    };
-  }
+function idleHero(standard: AqiStandard): HeroContent {
+  return neutral(
+    el('div', { class: 'hero-copy' }, [
+      heading('See the air where you are'),
+      lede('Live air quality and weather for any city, a 48-hour outlook, and plain advice for your day.'),
+    ]),
+    emptyAqiPanel(standard, 'idle', 'Search a city to see its AQI'),
+  );
+}
 
-  const current = view?.current;
-  if (!view || !current) {
-    return {
-      level: 0,
-      nodes: [
-        copy(place, null, weather, [
-          el('p', { class: 'hero-lede' }, ['There is not enough recent data to calculate the AQI here. Try a nearby city.']),
-        ]),
-      ],
-    };
-  }
-
+/** Gauge, category, headline advice and main pollutant for a reading. */
+function aqiPanel(view: AirView, current: AqiResult, profile: HealthProfile): HTMLElement {
   const advice = getAdvice(current.category.level, profile);
   const main = POLLUTANTS[current.dominant];
-
-  const aqiPanel = el('div', { class: 'hero-aqi' }, [
+  return el('div', { class: 'hero-aqi' }, [
     el('div', { class: 'hero-gauge' }, [
       aqiGauge(view.standard, current),
       el('div', { class: 'gauge-centre reading' }, [
@@ -213,16 +184,44 @@ export function renderHero({ status, standard, place, view, weather, profile, er
     el('p', { class: 'reading-verdict' }, [advice.headline]),
     el('p', { class: 'gauge-caption' }, ['Main pollutant ', el('abbr', { title: main.name }, [main.label])]),
   ]);
+}
 
+function readyHero(props: HeroProps & { place: Place; view: AirView }, current: AqiResult): HeroContent {
+  const { place, view, weather, profile } = props;
+  const meta = `Local time ${formatClock(view.now)}. Model estimates from Open-Meteo and the Copernicus Atmosphere Monitoring Service.`;
   return {
     level: current.category.level,
     nodes: [
       copy(place, current, weather),
-      aqiPanel,
-      el('p', { class: 'hero-meta' }, [
-        icon('clock'),
-        `Local time ${formatClock(view.now)}. Model estimates from Open-Meteo and the Copernicus Atmosphere Monitoring Service.`,
-      ]),
+      aqiPanel(view, current, profile),
+      el('p', { class: 'hero-meta' }, [icon('clock'), meta]),
     ],
   };
+}
+
+/** Content laid over the city scene, for each loading state. */
+export function renderHero(props: HeroProps): HeroContent {
+  const { status, standard, place, view, weather, error } = props;
+  if (!place) return idleHero(standard);
+
+  if (status === 'loading') {
+    return neutral(
+      copy(place, null, null, [lede('Loading air quality…')]),
+      emptyAqiPanel(standard, 'loading', 'Measuring the air…'),
+    );
+  }
+  if (status === 'error') {
+    const retry = el('button', { type: 'button', class: 'button', 'data-action': 'retry' }, ['Try again']);
+    return neutral(copy(place, null, weather, [lede(error ?? 'Air quality could not be loaded.'), retry]));
+  }
+
+  const current = view?.current;
+  if (!view || !current) {
+    return neutral(
+      copy(place, null, weather, [
+        lede('There is not enough recent data to calculate the AQI here. Try a nearby city.'),
+      ]),
+    );
+  }
+  return readyHero({ ...props, place, view }, current);
 }

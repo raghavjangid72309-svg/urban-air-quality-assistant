@@ -48,8 +48,7 @@ export const POLLUTANTS: Readonly<Record<PollutantId, PollutantInfo>> = {
     id: 'no2',
     label: 'NO₂',
     name: 'nitrogen dioxide',
-    description:
-      'A gas mainly from burning fuel. Levels are highest near busy roads and can worsen asthma.',
+    description: 'A gas mainly from burning fuel. Levels are highest near busy roads and can worsen asthma.',
     sources: 'road traffic, diesel engines, and power generation',
     molecularWeight: 46.0055,
   },

@@ -3,7 +3,10 @@ import { append, byId, el, svg } from './dom';
 
 describe('el', () => {
   it('creates elements with attributes and text children', () => {
-    const node = el('button', { type: 'button', 'data-id': 7, disabled: true, hidden: false, title: undefined }, ['Go ', 1]);
+    const node = el('button', { type: 'button', 'data-id': 7, disabled: true, hidden: false, title: undefined }, [
+      'Go ',
+      1,
+    ]);
     expect(node.getAttribute('type')).toBe('button');
     expect(node.dataset.id).toBe('7');
     expect(node.disabled).toBe(true);

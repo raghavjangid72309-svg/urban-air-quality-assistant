@@ -14,7 +14,13 @@ describe('seededRandom', () => {
 
 describe('layoutBuildings', () => {
   it('fills the full width with buildings inside the height range', () => {
-    const buildings = layoutBuildings(seededRandom(3), { minHeight: 40, maxHeight: 100, minWidth: 30, maxWidth: 60, gap: 10 });
+    const buildings = layoutBuildings(seededRandom(3), {
+      minHeight: 40,
+      maxHeight: 100,
+      minWidth: 30,
+      maxWidth: 60,
+      gap: 10,
+    });
     expect(buildings[0]?.x).toBeLessThanOrEqual(0);
     const last = buildings.at(-1);
     expect((last?.x ?? 0) + (last?.width ?? 0)).toBeGreaterThanOrEqual(800);
@@ -31,7 +37,18 @@ describe('createCityScene', () => {
   });
 
   it('draws sky, sun, moon, clouds, skyline layers and weather effects', () => {
-    for (const selector of ['.sky', '.sun', '.moon', '.stars', '.clouds-high', '.clouds-low', '.fog', '.rain', '.snow', '.flash']) {
+    for (const selector of [
+      '.sky',
+      '.sun',
+      '.moon',
+      '.stars',
+      '.clouds-high',
+      '.clouds-low',
+      '.fog',
+      '.rain',
+      '.snow',
+      '.flash',
+    ]) {
       expect(scene.querySelector(selector), selector).not.toBeNull();
     }
     expect(scene.querySelectorAll('.skyline')).toHaveLength(3);

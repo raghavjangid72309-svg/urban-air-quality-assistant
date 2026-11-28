@@ -65,7 +65,8 @@ export async function getJson(url: URL, options: RequestOptions = {}): Promise<u
       });
     } catch (error) {
       if (signal?.aborted) throw new ApiError('aborted', 'Request was cancelled', undefined, { cause: error });
-      if (request.signal.aborted) throw new ApiError('timeout', 'The air quality service took too long to respond', undefined, { cause: error });
+      if (request.signal.aborted)
+        throw new ApiError('timeout', 'The air quality service took too long to respond', undefined, { cause: error });
       throw new ApiError('network', 'Could not reach the air quality service', undefined, { cause: error });
     }
 

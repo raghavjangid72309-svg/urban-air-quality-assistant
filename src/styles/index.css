@@ -1,0 +1,21 @@
+/*
+ * AirWise
+ * Editorial and bright by default (serif headlines, white page, one crimson
+ * accent), with a matching dark mode. The hero is an illustrated city whose
+ * sky follows the real weather and whose smog follows the AQI. The AQI level
+ * sets one colour, --tone, used for accents across the page.
+ */
+
+/* Partials in cascade order; Vite inlines them into one stylesheet. */
+@import './tokens.css';
+@import './base.css';
+@import './controls.css';
+@import './layout.css';
+@import './hero.css';
+@import './scene.css';
+@import './forecast.css';
+@import './advice.css';
+@import './assistant.css';
+@import './profile.css';
+@import './motion.css';
+@import './responsive.css';

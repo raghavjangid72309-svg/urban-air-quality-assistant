@@ -1,0 +1,251 @@
+/* "What to do" band and pollutant cards. */
+
+/* "What to do" band: dark editorial feature strip */
+
+.band {
+  padding: var(--space-6) var(--space-5);
+  border-radius: var(--radius-l);
+  background:
+    radial-gradient(90% 120% at 100% 0%, color-mix(in oklab, var(--tone) 26%, transparent), transparent 60%),
+    var(--band);
+  color: var(--band-text);
+}
+
+@media (min-width: 48rem) {
+  .band {
+    padding: var(--space-7);
+  }
+}
+
+:root[data-theme='dark'] .band {
+  border: 1px solid var(--line);
+}
+
+.band .section-title {
+  margin-bottom: var(--space-4);
+}
+
+.band .empty {
+  color: var(--band-muted);
+}
+
+.risk {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.35rem 0.95rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--risk, var(--b1)) 22%, transparent);
+  color: var(--risk, var(--b1));
+  font-weight: 700;
+}
+
+.risk::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.risk-moderate {
+  --risk: var(--b2);
+}
+.risk-high {
+  --risk: var(--b3);
+}
+.risk-very_high {
+  --risk: var(--b4);
+}
+.risk-severe {
+  --risk: var(--b6);
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-5);
+  margin: var(--space-6) 0;
+  padding: var(--space-5) 0;
+  border-block: 1px solid rgb(255 255 255 / 0.14);
+  list-style: none;
+}
+
+.feature {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.feature-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: var(--space-2);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 50%;
+  color: var(--tone-bright);
+}
+
+.feature-icon .icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.feature-title {
+  font-family: var(--serif);
+  font-size: var(--step-2);
+}
+
+.feature-value {
+  color: var(--band-muted);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 48rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actions li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.action-icon {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--tone-bright) 22%, transparent);
+  color: var(--tone-bright);
+}
+
+.action-icon .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  stroke-width: 2.4;
+}
+
+/* Pollutant cards, styled like product tiles */
+
+.pollutant-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pollutant {
+  --level: var(--v1);
+  --level-ink: var(--ink1);
+  position: relative;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--tile);
+  transition:
+    transform 240ms var(--ease-out),
+    box-shadow 240ms ease;
+}
+
+.pollutant:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+}
+
+.pollutant.level-2 {
+  --level: var(--v2);
+  --level-ink: var(--ink2);
+}
+.pollutant.level-3 {
+  --level: var(--v3);
+  --level-ink: var(--ink3);
+}
+.pollutant.level-4 {
+  --level: var(--v4);
+  --level-ink: var(--ink4);
+}
+.pollutant.level-5 {
+  --level: var(--v5);
+  --level-ink: var(--ink5);
+}
+.pollutant.level-6 {
+  --level: var(--v6);
+  --level-ink: var(--ink6);
+}
+
+.pollutant.is-dominant {
+  box-shadow: inset 0 0 0 2px var(--level);
+}
+
+.pollutant-head {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pollutant-name {
+  font-size: var(--step-0);
+  font-weight: 700;
+}
+
+.badge {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pollutant-value {
+  margin-top: var(--space-4);
+}
+
+.pollutant-number {
+  font-family: var(--serif);
+  font-size: 2.6rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pollutant-unit {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.meter {
+  display: block;
+  height: 6px;
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tile-strong);
+}
+
+.meter-fill {
+  display: block;
+  width: calc(var(--pct, 0) * 1%);
+  min-width: 6px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--level);
+  transform-origin: left center;
+}
+
+.pollutant-index {
+  margin-top: var(--space-2);
+  color: var(--level-ink);
+  font-size: var(--step--1);
+  font-weight: 600;
+}

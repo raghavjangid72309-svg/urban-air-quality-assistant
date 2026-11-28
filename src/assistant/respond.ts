@@ -7,7 +7,7 @@ import { POLLUTANTS, type PollutantId } from '../domain/pollutants';
 import { GROUP_LABELS, type Activity, type HealthProfile, type SensitivityGroup } from '../domain/profile';
 import { addDays, formatClock, formatDay, formatWhen, localDate, localHour } from '../domain/time';
 import type { AirView } from '../state/airView';
-import { parseQuery, type ParsedQuery, type When } from './intents';
+import { parseQuery, type Intent, type ParsedQuery, type When } from './intents';
 
 export interface AssistantContext {
   /** Display name of the selected place, or `null` before one is chosen. */
@@ -222,7 +222,8 @@ function answerForecast(query: ParsedQuery, ctx: AssistantContext, view: AirView
 function answerMask(query: ParsedQuery, ctx: AssistantContext, view: AirView, current: AqiResult): AssistantReply {
   const advice = getAdvice(current.category.level, mergeProfile(ctx.profile, query));
   const reading = `(${describeIndex(view.standard, current.value)})`;
-  const fit = 'Choose a well-fitted N95, KN95 or FFP2 respirator; cloth and surgical masks do little against fine particles.';
+  const fit =
+    'Choose a well-fitted N95, KN95 or FFP2 respirator; cloth and surgical masks do little against fine particles.';
 
   switch (advice.mask) {
     case 'recommended':
@@ -270,12 +271,15 @@ function answerPollutantInfo(pollutant: PollutantId, view: AirView | null): Assi
   const info = POLLUTANTS[pollutant];
   const sub = view?.current?.subIndices.find((s) => s.pollutant === pollutant);
   const points = [`Main sources: ${info.sources}.`];
-  if (sub) points.push(`Here it is currently ${formatConcentration(sub.concentration)} (${sub.averagingHours}-hour average).`);
+  if (sub)
+    points.push(`Here it is currently ${formatConcentration(sub.concentration)} (${sub.averagingHours}-hour average).`);
   return reply(`${info.label} is ${info.name}. ${info.description}`, points);
 }
 
 function answerAqiInfo(view: AirView | null, ctx: AssistantContext): AssistantReply {
-  const sentences = ['The Air Quality Index (AQI) turns pollutant levels into one number from 0 to 500. Higher means more polluted.'];
+  const sentences = [
+    'The Air Quality Index (AQI) turns pollutant levels into one number from 0 to 500. Higher means more polluted.',
+  ];
   const standard = view?.standard;
   if (standard) sentences.push(`You are using the ${standard.name} from the ${standard.authority}.`);
   if (!ctx.placeName) sentences.push('Choose a city to see its current AQI.');
@@ -295,51 +299,65 @@ function answerHealth(query: ParsedQuery, ctx: AssistantContext, view: AirView, 
   );
 }
 
+type StaticIntent = 'help' | 'greeting' | 'thanks' | 'aqi_info' | 'pollutant_info' | 'unknown';
+type OutlookIntent = 'best_time' | 'forecast' | 'activity';
+type ReadingIntent = Exclude<Intent, StaticIntent | OutlookIntent>;
+
+/** Answers that need no air data (or use it only if present). */
+const STATIC_ANSWERS: Readonly<Record<StaticIntent, (query: ParsedQuery, ctx: AssistantContext) => AssistantReply>> = {
+  help: () =>
+    reply('I answer questions about the air where you are, using live data. You could ask:', SAMPLE_QUESTIONS),
+  greeting: (_query, ctx) =>
+    reply(
+      `Hello! Ask me about the air quality, the best time to go outside, or whether you need a mask.${
+        ctx.placeName ? ` I'm looking at ${ctx.placeName}.` : ''
+      }`,
+    ),
+  thanks: () => reply("You're welcome. Breathe easy!"),
+  aqi_info: (_query, ctx) => answerAqiInfo(ctx.view, ctx),
+  pollutant_info: (query, ctx) => answerPollutantInfo(query.pollutant ?? 'pm2_5', ctx.view),
+  unknown: () =>
+    reply("Sorry, I didn't understand that. Here are some things you can ask:", SAMPLE_QUESTIONS.slice(0, 4)),
+};
+
+/** Answers about the hours ahead; they need the forecast but not the current reading. */
+const OUTLOOK_ANSWERS: Readonly<
+  Record<OutlookIntent, (query: ParsedQuery, ctx: AssistantContext, view: AirView) => AssistantReply>
+> = {
+  best_time: answerBestTime,
+  forecast: answerForecast,
+  activity: answerActivity,
+};
+
+/** Answers about right now; they need the current reading. */
+const READING_ANSWERS: Readonly<
+  Record<
+    ReadingIntent,
+    (query: ParsedQuery, ctx: AssistantContext, view: AirView, current: AqiResult) => AssistantReply
+  >
+> = {
+  mask: answerMask,
+  windows: (_query, _ctx, view, current) => answerWindows(view, current),
+  cause: (_query, ctx, _view, current) => answerCause(ctx, current),
+  health: answerHealth,
+  current: answerCurrent,
+};
+
+const isStaticIntent = (intent: Intent): intent is StaticIntent => Object.hasOwn(STATIC_ANSWERS, intent);
+const isOutlookIntent = (intent: Intent): intent is OutlookIntent => Object.hasOwn(OUTLOOK_ANSWERS, intent);
+
 /** Produces a grounded, plain-text answer for a parsed question. */
 export function respond(query: ParsedQuery, ctx: AssistantContext): AssistantReply {
+  const { intent } = query;
+  if (isStaticIntent(intent)) return STATIC_ANSWERS[intent](query, ctx);
+
   const { view } = ctx;
-
-  switch (query.intent) {
-    case 'help':
-      return reply('I answer questions about the air where you are, using live data. You could ask:', SAMPLE_QUESTIONS);
-    case 'greeting':
-      return reply(
-        `Hello! Ask me about the air quality, the best time to go outside, or whether you need a mask.${
-          ctx.placeName ? ` I'm looking at ${ctx.placeName}.` : ''
-        }`,
-      );
-    case 'thanks':
-      return reply("You're welcome. Breathe easy!");
-    case 'aqi_info':
-      return answerAqiInfo(view, ctx);
-    case 'pollutant_info':
-      return answerPollutantInfo(query.pollutant ?? 'pm2_5', view);
-    case 'unknown':
-      return reply("Sorry, I didn't understand that. Here are some things you can ask:", SAMPLE_QUESTIONS.slice(0, 4));
-    default:
-      break;
-  }
-
   if (!view) return noData(null);
-  if (query.intent === 'best_time') return answerBestTime(query, ctx, view);
-  if (query.intent === 'forecast') return answerForecast(query, ctx, view);
-  if (query.intent === 'activity') return answerActivity(query, ctx, view);
+  if (isOutlookIntent(intent)) return OUTLOOK_ANSWERS[intent](query, ctx, view);
 
   const { current } = view;
   if (!current) return noData(ctx.placeName);
-
-  switch (query.intent) {
-    case 'mask':
-      return answerMask(query, ctx, view, current);
-    case 'windows':
-      return answerWindows(view, current);
-    case 'cause':
-      return answerCause(ctx, current);
-    case 'health':
-      return answerHealth(query, ctx, view, current);
-    case 'current':
-      return answerCurrent(query, ctx, view, current);
-  }
+  return READING_ANSWERS[intent](query, ctx, view, current);
 }
 
 /** Parses and answers a free-text question. */

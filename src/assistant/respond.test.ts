@@ -78,12 +78,16 @@ describe('current conditions', () => {
   it('describes the trend', () => {
     const worsening = { ...POLLUTED, forecast: hoursFrom(POLLUTED.now, [100, 150, 160, 170, 180, 190, 200]) };
     const improving = { ...POLLUTED, forecast: hoursFrom(POLLUTED.now, [200, 150, 140, 130, 120, 110, 100]) };
-    expect(ask('how is the air', context(worsening)).points).toContain('It is expected to get worse over the next few hours.');
+    expect(ask('how is the air', context(worsening)).points).toContain(
+      'It is expected to get worse over the next few hours.',
+    );
     expect(ask('how is the air', context(improving)).points).toContain('It should improve over the next few hours.');
   });
 
   it('says so when there is not enough data', () => {
-    expect(ask('How is the air?', context(NO_DATA)).text).toMatch(/isn't enough recent data to work out the AQI for Delhi/);
+    expect(ask('How is the air?', context(NO_DATA)).text).toMatch(
+      /isn't enough recent data to work out the AQI for Delhi/,
+    );
     expect(ask('Can I go for a run?', context(NO_DATA)).text).toMatch(/isn't enough recent data/);
     expect(ask('When is the best time to go out?', context(NO_DATA)).text).toMatch(/enough forecast data/);
     expect(ask('Air quality tomorrow', context(NO_DATA)).text).toMatch(/don't have forecast data for tomorrow/);
@@ -93,7 +97,9 @@ describe('current conditions', () => {
 
 describe('activities', () => {
   it('says yes in clean air', () => {
-    expect(ask('Is it safe to go for a run?', context(CLEAN)).text).toMatch(/^Yes, it's a good time to exercise outside\./);
+    expect(ask('Is it safe to go for a run?', context(CLEAN)).text).toMatch(
+      /^Yes, it's a good time to exercise outside\./,
+    );
   });
 
   it('suggests a cleaner time when the air is poor', () => {
@@ -115,13 +121,17 @@ describe('activities', () => {
 
   it('answers for a later time with tips for the people mentioned', () => {
     const reply = ask('Can my asthmatic son play outside tomorrow?', context(POLLUTED));
-    expect(reply.text).toBe("I'd keep it indoors tomorrow if you can. The cleanest time is 06:00–08:00 (US AQI 182, unhealthy).");
+    expect(reply.text).toBe(
+      "I'd keep it indoors tomorrow if you can. The cleanest time is 06:00–08:00 (US AQI 182, unhealthy).",
+    );
     expect(reply.points).toContain(GROUP_TIPS.respiratory);
     expect(reply.points).toContain(GROUP_TIPS.child);
   });
 
   it('gives a positive answer for a clean evening', () => {
-    expect(ask('Can I go cycling tonight?', context(CLEAN)).text).toMatch(/^Yes, tonight looks fine to exercise outside\./);
+    expect(ask('Can I go cycling tonight?', context(CLEAN)).text).toMatch(
+      /^Yes, tonight looks fine to exercise outside\./,
+    );
   });
 });
 
@@ -168,7 +178,9 @@ describe('masks, windows, causes and health', () => {
   });
 
   it('scales window advice with the outdoor level', () => {
-    expect(ask('Should I open the windows?', context(CLEAN)).text).toMatch(/^Yes, it's a good time to open the windows/);
+    expect(ask('Should I open the windows?', context(CLEAN)).text).toMatch(
+      /^Yes, it's a good time to open the windows/,
+    );
     const limited = ask('Should I open the windows?', context(POLLUTED));
     expect(limited.text).toMatch(/^Keep windows mostly closed/);
     expect(limited.points[0]).toMatch(/^Cleanest time/);

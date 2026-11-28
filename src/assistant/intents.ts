@@ -45,14 +45,20 @@ const ACTIVITY_PATTERNS: readonly (readonly [Activity, RegExp])[] = [
     /\b(run|runs|running|jog|jogging|cycle|cycling|bike|biking|ride|workout|work out|exercis\w*|gym|sports?|football|soccer|cricket|tennis|hike|hiking|marathon|training|yoga)\b/,
   ],
   ['commute', /\b(commut\w*|drive|driving|travel\w*|bus|metro|train|go to work|going to work|office|school run)\b/],
-  ['general', /\b(walk|walking|stroll|errands?|shopping|go out|going out|head out|outside|outdoors|park|picnic|play|playing)\b/],
+  [
+    'general',
+    /\b(walk|walking|stroll|errands?|shopping|go out|going out|head out|outside|outdoors|park|picnic|play|playing)\b/,
+  ],
 ];
 
 const GROUP_PATTERNS: readonly (readonly [SensitivityGroup, RegExp])[] = [
   ['respiratory', /\b(asthma\w*|copd|lungs?|bronch\w*|inhaler|breathing (problems?|issues?|difficult\w*))\b/],
   ['heart', /\b(heart|cardiac|blood pressure|hypertension)\b/],
   ['child', /\b(kids?|child|children|baby|babies|toddlers?|infants?|son|daughter)\b/],
-  ['older', /\b(elderly|seniors?|grandparents?|grandma|grandpa|grandmother|grandfather|old people|older (people|adults?))\b/],
+  [
+    'older',
+    /\b(elderly|seniors?|grandparents?|grandma|grandpa|grandmother|grandfather|old people|older (people|adults?))\b/,
+  ],
   ['pregnant', /\b(pregnan\w*|expecting)\b/],
   ['outdoorWorker', /\b(outdoor work\w*|work(ing)? outside|construction|delivery (rider|driver|work\w*))\b/],
 ];
@@ -62,8 +68,6 @@ const WHEN_PATTERNS: readonly (readonly [When, RegExp])[] = [
   ['tonight', /\b(tonight|this evening|evening|night)\b/],
   ['today', /\b(later|this afternoon|afternoon|this morning|later today|rest of (the )?day)\b/],
 ];
-
-const has = (text: string, pattern: RegExp): boolean => pattern.test(text);
 
 /** Lower-cases, folds Unicode (so "PM₂.₅" becomes "pm2.5"), drops punctuation and limits length. */
 export function normalise(text: string): string {
@@ -78,47 +82,83 @@ export function normalise(text: string): string {
     .trim();
 }
 
-function classify(text: string, entities: Omit<ParsedQuery, 'intent'>): Intent {
-  const words = text.split(' ').filter(Boolean);
-  if (words.length === 0) return 'help';
+type Entities = Omit<ParsedQuery, 'intent'>;
 
-  if (has(text, /\b(help|what can you do|what do you know|how does this work|how do i use)\b/)) return 'help';
-  if (words.length <= 4 && has(text, /^(thanks|thank you|thank u|thx|ty|cheers|great|ok|okay|cool|nice)\b/)) return 'thanks';
-  if (words.length <= 4 && has(text, /^(hi|hello|hey|hiya|namaste|yo|good (morning|afternoon|evening))\b/)) return 'greeting';
+/** What the classifier knows about a question: its text, word count and entities. */
+interface Signals extends Entities {
+  readonly text: string;
+  readonly wordCount: number;
+  readonly asksForLevel: boolean;
+  readonly asksForMeaning: boolean;
+}
 
-  const asksForLevel = has(text, /\b(level|levels|concentration|reading|how much|how high|right now|now|today|currently|current)\b/);
-  const asksForMeaning = has(text, /\b(what is|whats|what are|what does|explain|define|definition|meaning|mean|tell me about)\b/);
+const LEVEL_WORDS = /\b(level|levels|concentration|reading|how much|how high|right now|now|today|currently|current)\b/;
+const MEANING_WORDS = /\b(what is|whats|what are|what does|explain|define|definition|meaning|mean|tell me about)\b/;
+const FORECAST_WORDS =
+  /\b(forecast|will (it|the air)|going to|get better|improv\w*|get worse|worsen\w*|next (few )?(hours?|days?)|coming days|this week|predict\w*)\b/;
+const AIR_WORDS = /\b(aqi|air|pollution|polluted|smog|haze|hazy|quality|how bad|how good|breathe|breathing)\b/;
+const SHORT_REPLY = 4;
 
-  if (asksForMeaning && !asksForLevel && has(text, /\b(aqi|air quality index)\b/) && !entities.pollutant) return 'aqi_info';
-  if (entities.pollutant && asksForMeaning && !asksForLevel) return 'pollutant_info';
-  if (has(text, /\b(why|cause|causes|causing|caused|reason|reasons|sources?|coming from|comes from|where does)\b/)) return 'cause';
-  if (has(text, /\b(masks?|n95|kn95|ffp2|respirators?)\b/)) return 'mask';
-  if (has(text, /\b(windows?|ventilat\w*|air out|airing|purifiers?|air filters?)\b/)) return 'windows';
-  if (
-    has(text, /\b(best|cleanest|safest|ideal|good|right) (time|hours?|window)\b/) ||
-    has(text, /\bwhen (should|can|could|is|will|would|do)\b/) ||
-    has(text, /\b(what|which) (time|hours?)\b/)
-  ) {
-    return 'best_time';
-  }
-  if (
-    entities.activity !== null ||
-    has(text, /\b(should|can|could|may) (i|we|they|he|she|my)\b/) ||
-    has(text, /\b(is it|its) (safe|ok|okay|fine|alright|good)\b/)
-  ) {
-    return 'activity';
-  }
-  if (
-    entities.when !== 'now' ||
-    has(text, /\b(forecast|will (it|the air)|going to|get better|improv\w*|get worse|worsen\w*|next (few )?(hours?|days?)|coming days|this week|predict\w*)\b/)
-  ) {
-    return 'forecast';
-  }
-  if (entities.pollutant || has(text, /\b(aqi|air|pollution|polluted|smog|haze|hazy|quality|how bad|how good|breathe|breathing)\b/)) {
-    return 'current';
-  }
-  if (entities.groups.length > 0) return 'health';
-  return 'unknown';
+/**
+ * Intent rules, checked in order; the first that matches wins. Order matters:
+ * specific questions (masks, windows) must win over generic ones (current air).
+ */
+const RULES: readonly (readonly [Intent, (s: Signals) => boolean])[] = [
+  [
+    'help',
+    (s) =>
+      s.wordCount === 0 || /\b(help|what can you do|what do you know|how does this work|how do i use)\b/.test(s.text),
+  ],
+  [
+    'thanks',
+    (s) =>
+      s.wordCount <= SHORT_REPLY && /^(thanks|thank you|thank u|thx|ty|cheers|great|ok|okay|cool|nice)\b/.test(s.text),
+  ],
+  [
+    'greeting',
+    (s) =>
+      s.wordCount <= SHORT_REPLY && /^(hi|hello|hey|hiya|namaste|yo|good (morning|afternoon|evening))\b/.test(s.text),
+  ],
+  [
+    'aqi_info',
+    (s) => s.asksForMeaning && !s.asksForLevel && !s.pollutant && /\b(aqi|air quality index)\b/.test(s.text),
+  ],
+  ['pollutant_info', (s) => s.pollutant !== null && s.asksForMeaning && !s.asksForLevel],
+  [
+    'cause',
+    (s) =>
+      /\b(why|cause|causes|causing|caused|reason|reasons|sources?|coming from|comes from|where does)\b/.test(s.text),
+  ],
+  ['mask', (s) => /\b(masks?|n95|kn95|ffp2|respirators?)\b/.test(s.text)],
+  ['windows', (s) => /\b(windows?|ventilat\w*|air out|airing|purifiers?|air filters?)\b/.test(s.text)],
+  [
+    'best_time',
+    (s) =>
+      /\b(best|cleanest|safest|ideal|good|right) (time|hours?|window)\b/.test(s.text) ||
+      /\bwhen (should|can|could|is|will|would|do)\b/.test(s.text) ||
+      /\b(what|which) (time|hours?)\b/.test(s.text),
+  ],
+  [
+    'activity',
+    (s) =>
+      s.activity !== null ||
+      /\b(should|can|could|may) (i|we|they|he|she|my)\b/.test(s.text) ||
+      /\b(is it|its) (safe|ok|okay|fine|alright|good)\b/.test(s.text),
+  ],
+  ['forecast', (s) => s.when !== 'now' || FORECAST_WORDS.test(s.text)],
+  ['current', (s) => s.pollutant !== null || AIR_WORDS.test(s.text)],
+  ['health', (s) => s.groups.length > 0],
+];
+
+function classify(text: string, entities: Entities): Intent {
+  const signals: Signals = {
+    ...entities,
+    text,
+    wordCount: text.split(' ').filter(Boolean).length,
+    asksForLevel: LEVEL_WORDS.test(text),
+    asksForMeaning: MEANING_WORDS.test(text),
+  };
+  return RULES.find(([, matches]) => matches(signals))?.[0] ?? 'unknown';
 }
 
 /** Turns a free-text question into an intent plus the entities it mentions. */
@@ -132,7 +172,7 @@ export function parseQuery(question: string): ParsedQuery {
     when: find(WHEN_PATTERNS) ?? 'now',
     pollutant: find(POLLUTANT_PATTERNS),
     groups: GROUP_PATTERNS.filter(([, pattern]) => pattern.test(text)).map(([group]) => group),
-  } satisfies Omit<ParsedQuery, 'intent'>;
+  } satisfies Entities;
 
   return { intent: classify(text, entities), ...entities };
 }
