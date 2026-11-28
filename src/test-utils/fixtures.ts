@@ -3,6 +3,7 @@ import type { HourlyAqi } from '../domain/aqi/calculate';
 import { categoryFor } from '../domain/aqi/calculate';
 import { AQI_STANDARDS } from '../domain/aqi/standards';
 import type { PollutantId } from '../domain/pollutants';
+import type { WeatherForecast } from '../domain/weather';
 import { addHours } from '../domain/time';
 
 /** 15:10 UTC on Thursday 26 November 2026, i.e. 20:40 in Delhi (UTC+5:30). */
@@ -73,10 +74,36 @@ export function memoryStorage(initial: Record<string, string> = {}): Storage {
   };
 }
 
+/** A clear night in Delhi, with hourly and daily outlook from the first fixture hour. */
+export const WEATHER: WeatherForecast = {
+  current: {
+    time: '2026-11-26T20:30',
+    temperature: 16.8,
+    feelsLike: 17.8,
+    humidity: 85,
+    windSpeed: 2.6,
+    cloudCover: 0,
+    code: 0,
+    isDay: false,
+  },
+  hourly: hourlyTimes().map((time, i) => {
+    const hour = Number(time.slice(11, 13));
+    return { time, temperature: 14 + (i % 24) / 3, code: hour === 14 ? 61 : i % 7 === 0 ? 2 : 0, isDay: hour >= 7 && hour < 18 };
+  }),
+  daily: ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'].map((date, i) => ({
+    date,
+    min: 12 + i,
+    max: 24 - i,
+    code: [0, 2, 61, 3][i] ?? 0,
+    rainChance: i === 2 ? 70 : 0,
+  })),
+};
+
 export function fakeClient(overrides: Partial<OpenMeteoClient> = {}): OpenMeteoClient {
   return {
     searchPlaces: () => Promise.resolve([DELHI]),
     getAirQuality: () => Promise.resolve(makeAirData()),
+    getWeather: () => Promise.resolve(WEATHER),
     ...overrides,
   };
 }

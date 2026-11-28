@@ -1,10 +1,25 @@
 import type { PollutantId, PollutantSeries } from '../domain/pollutants';
+import type { WeatherForecast } from '../domain/weather';
 import { isLocalIso } from '../domain/time';
 import { TtlCache } from './cache';
 import { ApiError, getJson, type FetchLike } from './http';
 
 export const AIR_QUALITY_ENDPOINT = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 export const GEOCODING_ENDPOINT = 'https://geocoding-api.open-meteo.com/v1/search';
+export const WEATHER_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
+
+/** Variables requested from the forecast API. */
+const CURRENT_VARIABLES = [
+  'temperature_2m',
+  'relative_humidity_2m',
+  'apparent_temperature',
+  'is_day',
+  'weather_code',
+  'cloud_cover',
+  'wind_speed_10m',
+] as const;
+const HOURLY_WEATHER = ['temperature_2m', 'weather_code', 'is_day'] as const;
+const DAILY_WEATHER = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max'] as const;
 
 export interface Place {
   readonly id: number;
@@ -195,9 +210,85 @@ export function parseAirQuality(payload: unknown): AirQualityData {
   };
 }
 
+export function buildWeatherUrl(latitude: number, longitude: number): URL {
+  if (!isValidCoordinate(latitude, longitude)) {
+    throw new RangeError(`Invalid coordinates: ${latitude}, ${longitude}`);
+  }
+  const url = new URL(WEATHER_ENDPOINT);
+  url.searchParams.set('latitude', roundCoordinate(latitude).toFixed(COORDINATE_DECIMALS));
+  url.searchParams.set('longitude', roundCoordinate(longitude).toFixed(COORDINATE_DECIMALS));
+  url.searchParams.set('current', CURRENT_VARIABLES.join(','));
+  url.searchParams.set('hourly', HOURLY_WEATHER.join(','));
+  url.searchParams.set('daily', DAILY_WEATHER.join(','));
+  url.searchParams.set('forecast_days', '7');
+  url.searchParams.set('timezone', 'auto');
+  return url;
+}
+
+const isNumberIn = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+
+/** Reads parallel arrays into rows, dropping any row with a missing or invalid value. */
+function rows<T>(block: unknown, keys: readonly string[], build: (time: string, values: number[]) => T | null): T[] {
+  if (!isRecord(block) || !Array.isArray(block.time)) return [];
+  const times = (block.time as unknown[]).slice(0, MAX_HOURS);
+  const columns = keys.map((key) => block[key]);
+  if (!columns.every((column) => Array.isArray(column) && column.length === times.length)) return [];
+
+  const result: T[] = [];
+  times.forEach((time, index) => {
+    if (typeof time !== 'string') return;
+    const values = columns.map((column) => (column as unknown[])[index]);
+    if (!values.every((value) => value === null || typeof value === 'number')) return;
+    const row = build(time, values.map((value) => (typeof value === 'number' ? value : Number.NaN)));
+    if (row) result.push(row);
+  });
+  return result;
+}
+
+export function parseWeather(payload: unknown): WeatherForecast {
+  const invalid = (detail: string) => new ApiError('invalid', `Unexpected weather response: ${detail}`);
+  if (!isRecord(payload) || !isRecord(payload.current)) throw invalid('no current conditions');
+  const current = payload.current;
+
+  const read = (name: (typeof CURRENT_VARIABLES)[number], min: number, max: number): number => {
+    const value = current[name];
+    if (!isNumberIn(value, min, max)) throw invalid(name);
+    return value;
+  };
+  if (typeof current.time !== 'string' || !isLocalIso(current.time)) throw invalid('time');
+
+  const hourly = rows(payload.hourly, HOURLY_WEATHER, (time, [temperature, code, isDay]) =>
+    isLocalIso(time) && isNumberIn(temperature, -90, 60) && isNumberIn(code, 0, 99) && isNumberIn(isDay, 0, 1)
+      ? { time, temperature, code, isDay: isDay === 1 }
+      : null,
+  );
+  const daily = rows(payload.daily, DAILY_WEATHER, (date, [code, max, min, rain]) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(date) && isNumberIn(code, 0, 99) && isNumberIn(max, -90, 60) && isNumberIn(min, -90, 60)
+      ? { date, min, max, code, rainChance: isNumberIn(rain, 0, 100) ? rain : null }
+      : null,
+  );
+
+  return {
+    current: {
+      time: current.time,
+      temperature: read('temperature_2m', -90, 60),
+      feelsLike: read('apparent_temperature', -100, 70),
+      humidity: read('relative_humidity_2m', 0, 100),
+      windSpeed: read('wind_speed_10m', 0, 500),
+      cloudCover: read('cloud_cover', 0, 100),
+      code: read('weather_code', 0, 99),
+      isDay: read('is_day', 0, 1) === 1,
+    },
+    hourly,
+    daily,
+  };
+}
+
 export interface OpenMeteoClient {
   searchPlaces(query: string): Promise<Place[]>;
   getAirQuality(latitude: number, longitude: number): Promise<AirQualityData>;
+  getWeather(latitude: number, longitude: number): Promise<WeatherForecast>;
 }
 
 export interface ClientOptions {
@@ -215,6 +306,7 @@ export function createOpenMeteoClient(options: ClientOptions = {}): OpenMeteoCli
   const requestOptions = fetchImpl ? { fetchImpl } : {};
   const places = new TtlCache<Place[]>({ ttlMs: 24 * 60 * 60 * 1000, maxEntries: 50, ...(now && { now }) });
   const air = new TtlCache<AirQualityData>({ ttlMs: 15 * 60 * 1000, maxEntries: 20, ...(now && { now }) });
+  const weather = new TtlCache<WeatherForecast>({ ttlMs: 15 * 60 * 1000, maxEntries: 20, ...(now && { now }) });
 
   return {
     searchPlaces(query) {
@@ -227,6 +319,11 @@ export function createOpenMeteoClient(options: ClientOptions = {}): OpenMeteoCli
       const url = buildAirQualityUrl(latitude, longitude);
       const key = `${url.searchParams.get('latitude') ?? ''},${url.searchParams.get('longitude') ?? ''}`;
       return air.getOrLoad(key, async () => parseAirQuality(await getJson(url, requestOptions)));
+    },
+    getWeather(latitude, longitude) {
+      const url = buildWeatherUrl(latitude, longitude);
+      const key = `${url.searchParams.get('latitude') ?? ''},${url.searchParams.get('longitude') ?? ''}`;
+      return weather.getOrLoad(key, async () => parseWeather(await getJson(url, requestOptions)));
     },
   };
 }

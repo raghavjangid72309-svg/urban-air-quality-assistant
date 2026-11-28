@@ -4,29 +4,36 @@ import { MAX_QUESTION_LENGTH } from './assistant/intents';
 import { ask, SAMPLE_QUESTIONS, type AssistantContext } from './assistant/respond';
 import { AQI_STANDARDS, isAqiStandardId } from './domain/aqi/standards';
 import { isActivity, isSensitivityGroup, type HealthProfile } from './domain/profile';
+import { describeWeather, type WeatherForecast } from './domain/weather';
 import { buildAirView, type AirView } from './state/airView';
+import { dailyOutlook, hourlyOutlook } from './state/outlook';
 import {
   defaultPreferences,
   defaultStandard,
   loadPreferences,
   savePreferences,
   type Preferences,
+  type Theme,
 } from './state/preferences';
 import { createStore } from './state/store';
 import { renderAdvice } from './ui/components/advicePanel';
 import { chatMessage, suggestionButtons, typingIndicator } from './ui/components/chat';
 import { renderForecast } from './ui/components/forecastPanel';
+import { renderDaily, renderHourly } from './ui/components/outlookPanels';
 import { placeResults, profileFields } from './ui/components/forms';
 import { HERO_HEADING_ID, renderHero, type LoadStatus } from './ui/components/hero';
 import { renderPollutants } from './ui/components/pollutantsPanel';
 import { byId } from './ui/dom';
 import { animateNumber, prefersReducedMotion } from './ui/motion';
 import { revealOnScroll } from './ui/reveal';
+import { createCityScene, updateScene } from './ui/scene';
 
 export interface AppState {
   readonly prefs: Preferences;
   readonly place: Place | null;
   readonly data: AirQualityData | null;
+  /** Current, hourly and daily weather; optional, so its failure never blocks the AQI. */
+  readonly weather: WeatherForecast | null;
   readonly fetchedAt: number | null;
   readonly status: LoadStatus;
   readonly error: string | null;
@@ -66,6 +73,7 @@ export function startApp(doc: Document, deps: AppDependencies): App {
     prefs: loadPreferences(deps.storage, fallback),
     place: null,
     data: null,
+    weather: null,
     fetchedAt: null,
     status: 'idle',
     error: null,
@@ -78,7 +86,10 @@ export function startApp(doc: Document, deps: AppDependencies): App {
     searchStatus: byId(doc, 'search-status', HTMLElement),
     results: byId(doc, 'results', HTMLUListElement),
     hero: byId(doc, 'now', HTMLElement),
+    heroScene: byId(doc, 'hero-scene', HTMLElement),
     heroBody: byId(doc, 'now-body', HTMLElement),
+    hourlyBody: byId(doc, 'hourly-body', HTMLElement),
+    dailyBody: byId(doc, 'daily-body', HTMLElement),
     pollutantsBody: byId(doc, 'pollutants-body', HTMLElement),
     forecastBody: byId(doc, 'forecast-body', HTMLElement),
     adviceBody: byId(doc, 'advice-body', HTMLElement),
@@ -89,7 +100,10 @@ export function startApp(doc: Document, deps: AppDependencies): App {
     profileForm: byId(doc, 'profile-form', HTMLFormElement),
     standardSwitch: byId(doc, 'standard-switch', HTMLFieldSetElement),
     motionToggle: byId(doc, 'motion-toggle', HTMLButtonElement),
+    themeToggle: byId(doc, 'theme-toggle', HTMLButtonElement),
   };
+  const scene = createCityScene();
+  ui.heroScene.replaceChildren(scene);
 
   let results: readonly Place[] = [];
   let searchToken = 0;
@@ -136,6 +150,7 @@ export function startApp(doc: Document, deps: AppDependencies): App {
       standard: AQI_STANDARDS[state.prefs.standard],
       place: state.place,
       view,
+      weather: state.weather,
       profile: state.prefs.profile,
       error: state.error,
     });
@@ -145,7 +160,9 @@ export function startApp(doc: Document, deps: AppDependencies): App {
     const key = current && state.place ? `${state.place.id}|${state.prefs.standard}|${state.fetchedAt ?? 0}` : null;
     const reveal = key !== null && key !== revealedKey;
     if (key !== null) revealedKey = key;
-    for (const node of [ui.hero, ui.pollutantsBody, ui.forecastBody]) node.classList.toggle('is-revealing', reveal);
+    for (const node of [ui.hero, ui.hourlyBody, ui.dailyBody, ui.pollutantsBody, ui.forecastBody]) {
+      node.classList.toggle('is-revealing', reveal);
+    }
 
     stopCounting();
     // The level tints the whole page (background glow, accents), not just the card.
@@ -153,7 +170,17 @@ export function startApp(doc: Document, deps: AppDependencies): App {
     ui.hero.dataset.level = String(hero.level);
     ui.hero.setAttribute('aria-busy', String(state.status === 'loading'));
     ui.heroBody.replaceChildren(...hero.nodes);
+    ui.hourlyBody.replaceChildren(...renderHourly(hourlyOutlook(view, state.weather)));
+    ui.dailyBody.replaceChildren(...renderDaily(dailyOutlook(view, state.weather)));
     ui.pollutantsBody.replaceChildren(...renderPollutants(view));
+
+    // The scene shows the real sky over the city, and smog in proportion to the AQI.
+    const now = state.weather?.current;
+    updateScene(scene, {
+      weather: now ? describeWeather(now.code).kind : 'partly',
+      isDay: now?.isDay ?? true,
+      level: hero.level,
+    });
     ui.forecastBody.replaceChildren(...renderForecast(view));
     ui.adviceBody.replaceChildren(...renderAdvice(view, state.prefs.profile));
 
@@ -170,6 +197,12 @@ export function startApp(doc: Document, deps: AppDependencies): App {
   function applyMotionPreference(paused: boolean): void {
     doc.documentElement.classList.toggle('motion-paused', paused);
     ui.motionToggle.textContent = paused ? 'Play animation' : 'Pause animation';
+  }
+
+  function applyTheme(theme: Theme): void {
+    doc.documentElement.dataset.theme = theme;
+    ui.themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+    doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e0e10' : '#ffffff');
   }
 
   function updatePrefs(patch: Partial<Preferences>): void {
@@ -211,12 +244,15 @@ export function startApp(doc: Document, deps: AppDependencies): App {
     clearResults();
     setStatus(`Loading air quality for ${place.name}…`);
     updatePrefs({ lastPlace: place });
-    store.setState({ place, data: null, fetchedAt: null, status: 'loading', error: null });
+    store.setState({ place, data: null, weather: null, fetchedAt: null, status: 'loading', error: null });
 
+    // Both requests run together; weather is a nice-to-have, so its failure is ignored.
+    const weather = deps.client.getWeather(place.latitude, place.longitude).catch(() => null);
     try {
       const data = await deps.client.getAirQuality(place.latitude, place.longitude);
+      const forecast = await weather;
       if (token !== loadToken) return;
-      store.setState({ data, fetchedAt: now(), status: 'ready' });
+      store.setState({ data, weather: forecast, fetchedAt: now(), status: 'ready' });
       const current = viewFor(store.getState())?.current;
       setStatus(
         current
@@ -226,7 +262,9 @@ export function startApp(doc: Document, deps: AppDependencies): App {
     } catch (error) {
       if (token !== loadToken) return;
       const message = describeError(error);
-      store.setState({ status: 'error', error: message });
+      const forecast = await weather;
+      if (token !== loadToken) return;
+      store.setState({ status: 'error', error: message, weather: forecast });
       setStatus(message, true);
     }
 
@@ -334,6 +372,9 @@ export function startApp(doc: Document, deps: AppDependencies): App {
   ui.profileForm.addEventListener('change', () => {
     updatePrefs({ profile: readProfile() });
   });
+  ui.themeToggle.addEventListener('click', () => {
+    updatePrefs({ theme: store.getState().prefs.theme === 'dark' ? 'light' : 'dark' });
+  });
   ui.motionToggle.addEventListener('click', () => {
     updatePrefs({ motionPaused: !store.getState().prefs.motionPaused });
   });
@@ -360,6 +401,7 @@ export function startApp(doc: Document, deps: AppDependencies): App {
   }
   ui.profileForm.replaceChildren(...profileFields(prefs.profile));
   applyMotionPreference(prefs.motionPaused);
+  applyTheme(prefs.theme);
   revealOnScroll(doc.querySelectorAll('[data-reveal]'), doc.defaultView ?? {});
   ui.suggestions.replaceChildren(...suggestionButtons(SAMPLE_QUESTIONS.slice(0, 4)));
   ui.chatLog.append(
@@ -370,6 +412,7 @@ export function startApp(doc: Document, deps: AppDependencies): App {
     render(state);
     if (state.prefs !== previous.prefs) savePreferences(deps.storage, state.prefs);
     if (state.prefs.motionPaused !== previous.prefs.motionPaused) applyMotionPreference(state.prefs.motionPaused);
+    if (state.prefs.theme !== previous.prefs.theme) applyTheme(state.prefs.theme);
   });
   render(store.getState());
   if (prefs.lastPlace) void selectPlace(prefs.lastPlace);

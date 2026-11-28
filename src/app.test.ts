@@ -5,7 +5,7 @@ import type { AirQualityData, OpenMeteoClient, Place } from './api/openMeteo';
 import { MY_LOCATION_ID, startApp, TYPING_DELAY_MS, type AppDependencies } from './app';
 import { STORAGE_KEY } from './state/preferences';
 import { axeViolations } from './test-utils/a11y';
-import { DELHI, fakeClient, flush, makeAirData, memoryStorage, NOW_MS } from './test-utils/fixtures';
+import { DELHI, fakeClient, flush, makeAirData, memoryStorage, NOW_MS, WEATHER } from './test-utils/fixtures';
 
 const POLLUTED = makeAirData({ pm2_5: 100 });
 
@@ -388,6 +388,66 @@ describe('reveal animation', () => {
       win.matchMedia = original.matchMedia;
       win.requestAnimationFrame = original.raf;
     }
+  });
+});
+
+describe('weather', () => {
+  it('shows the weather with the AQI and drives the city scene', async () => {
+    const { app } = setup();
+    await app.selectPlace(DELHI);
+    expect($('.hero-temp').textContent).toBe('Temperature 17°');
+    expect(document.querySelectorAll('#hourly-body .hour')).toHaveLength(24);
+    expect(document.querySelectorAll('#daily-body .day')).toHaveLength(4);
+    expect($('.scene').dataset).toMatchObject({ weather: 'clear', time: 'night', level: '4' });
+  });
+
+  it('never lets a weather failure block the air quality', async () => {
+    const { app } = setup({
+      client: fakeClient({
+        getAirQuality: () => Promise.resolve(POLLUTED),
+        getWeather: () => Promise.reject(new ApiError('network', 'offline')),
+      }),
+    });
+    await app.selectPlace(DELHI);
+    expect($('.reading-value').textContent).toBe('182');
+    expect(document.querySelector('.hero-weather')).toBeNull();
+    expect($('#daily-body').textContent).toMatch(/week ahead appears here/);
+    expect($('.scene').dataset).toMatchObject({ weather: 'partly', time: 'day', level: '4' });
+  });
+
+  it('keeps the weather when the air quality fails', async () => {
+    const { app } = setup({
+      client: fakeClient({
+        getAirQuality: () => Promise.reject(new ApiError('http', 'down', 500)),
+        getWeather: () => Promise.resolve(WEATHER),
+      }),
+    });
+    await app.selectPlace(DELHI);
+    expect(app.getState()).toMatchObject({ status: 'error', weather: WEATHER });
+    expect($('.hero-temp').textContent).toBe('Temperature 17°');
+  });
+});
+
+describe('theme', () => {
+  it('starts light and switches to dark, remembering the choice', () => {
+    const { deps } = setup();
+    const toggle = $('#theme-toggle', HTMLButtonElement);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+
+    toggle.click();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#0e0e10');
+    expect(savedPrefs(deps.storage)).toMatchObject({ theme: 'dark' });
+
+    toggle.click();
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('restores the saved theme', () => {
+    setup({ storage: memoryStorage({ [STORAGE_KEY]: JSON.stringify({ theme: 'dark' }) }) });
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 });
 

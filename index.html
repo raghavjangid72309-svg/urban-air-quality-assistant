@@ -1,21 +1,20 @@
 <!doctype html>
-<html lang="en" data-level="0">
+<html lang="en" data-level="0" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0b1220" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" />
     <meta
       name="description"
-      content="AirWise shows live air quality for your city, a 48-hour outlook and plain-language health advice, and answers questions like whether it is a good time for a run."
+      content="AirWise shows live air quality and weather for your city, a 48-hour outlook and plain-language health advice, and answers questions like whether it is a good time for a run."
     />
     <title>AirWise: air quality advice for your city</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
     <a class="skip-link" href="#main">Skip to main content</a>
 
     <header class="topbar">
@@ -61,6 +60,12 @@
             <label><input type="radio" name="standard" value="us" /><span>US EPA</span></label>
             <label><input type="radio" name="standard" value="in" /><span>India</span></label>
           </fieldset>
+          <button type="button" id="theme-toggle" class="button button-ghost" aria-pressed="false">
+            <svg class="icon theme-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M20.5 13.6A8.5 8.5 0 1 1 10.4 3.5a6.6 6.6 0 0 0 10.1 10.1Z" />
+            </svg>
+            Dark mode
+          </button>
           <button type="button" id="motion-toggle" class="button button-ghost motion-toggle">Pause animation</button>
         </div>
       </div>
@@ -74,23 +79,48 @@
         </div>
 
         <section id="now" class="hero" aria-labelledby="now-title" data-level="0">
+          <div id="hero-scene" class="hero-scene"></div>
+          <div class="hero-scrim" aria-hidden="true"></div>
           <div id="now-body" class="hero-body">
-            <h2 id="now-title">See the air where you are</h2>
+            <div class="hero-copy"><h2 id="now-title" class="hero-place">See the air where you are</h2></div>
           </div>
         </section>
 
-        <section id="pollutants" class="section" aria-labelledby="pollutants-title" data-reveal>
-          <h2 id="pollutants-title" class="section-title">Pollutants</h2>
-          <div id="pollutants-body"></div>
+        <section id="hourly" class="panel" aria-labelledby="hourly-title" data-reveal>
+          <div class="panel-head">
+            <h2 id="hourly-title" class="section-title">Next 24 hours</h2>
+            <p class="panel-note">Weather and AQI, hour by hour</p>
+          </div>
+          <div id="hourly-body"></div>
         </section>
 
         <div class="split">
-          <section id="forecast" class="card" aria-labelledby="forecast-title" data-reveal>
-            <h2 id="forecast-title" class="section-title">Next 48 hours</h2>
-            <div id="forecast-body"></div>
+          <section id="week" class="panel" aria-labelledby="week-title" data-reveal>
+            <h2 id="week-title" class="section-title">7-day forecast</h2>
+            <div id="daily-body"></div>
           </section>
 
-          <section id="assistant" class="card card-chat" aria-labelledby="assistant-title" data-reveal>
+          <section id="forecast" class="panel" aria-labelledby="forecast-title" data-reveal>
+            <h2 id="forecast-title" class="section-title">AQI outlook</h2>
+            <div id="forecast-body"></div>
+          </section>
+        </div>
+
+        <section id="advice" class="band" aria-labelledby="advice-title" data-reveal>
+          <h2 id="advice-title" class="section-title">What to do today</h2>
+          <div id="advice-body"></div>
+        </section>
+
+        <section id="pollutants" class="section" aria-labelledby="pollutants-title" data-reveal>
+          <div class="panel-head">
+            <h2 id="pollutants-title" class="section-title">What's in the air</h2>
+            <p class="panel-note">Averaged concentrations and their AQI sub-index</p>
+          </div>
+          <div id="pollutants-body"></div>
+        </section>
+
+        <div class="split split-even">
+          <section id="assistant" class="panel card-chat" aria-labelledby="assistant-title" data-reveal>
             <h2 id="assistant-title" class="section-title">Ask AirWise</h2>
             <div id="chat-log" class="chat-log" role="log" aria-labelledby="assistant-title" tabindex="0"></div>
             <div id="suggestions" class="suggestions" role="group" aria-label="Suggested questions"></div>
@@ -107,15 +137,8 @@
               <button type="submit" class="button">Ask</button>
             </form>
           </section>
-        </div>
 
-        <div class="split split-even">
-          <section id="advice" class="card" aria-labelledby="advice-title" data-reveal>
-            <h2 id="advice-title" class="section-title">What to do</h2>
-            <div id="advice-body"></div>
-          </section>
-
-          <section id="profile" class="card" aria-labelledby="profile-title" data-reveal>
+          <section id="profile" class="panel" aria-labelledby="profile-title" data-reveal>
             <h2 id="profile-title" class="section-title">About you</h2>
             <p class="hint">Advice adapts to your answers. They are saved only in this browser.</p>
             <form id="profile-form" class="profile-form"></form>
@@ -125,11 +148,12 @@
     </main>
 
     <footer class="footer wrap">
+      <p class="footer-brand">AirWise</p>
       <p>
-        Data from the <a href="https://open-meteo.com/en/docs/air-quality-api" rel="noopener noreferrer">Open-Meteo air quality API</a>,
-        based on forecasts from the
-        <a href="https://atmosphere.copernicus.eu/" rel="noopener noreferrer">Copernicus Atmosphere Monitoring Service</a>.
-        Figures are model estimates for the area, not readings from a local station.
+        Air quality and weather from <a href="https://open-meteo.com/" rel="noopener noreferrer">Open-Meteo</a>, based on
+        forecasts from the
+        <a href="https://atmosphere.copernicus.eu/" rel="noopener noreferrer">Copernicus Atmosphere Monitoring Service</a>
+        and national weather services. Figures are model estimates for the area, not readings from a local station.
       </p>
       <p>AirWise gives general guidance and is not medical advice. If you have symptoms, talk to a doctor.</p>
     </footer>

@@ -6,8 +6,15 @@ export interface Preferences {
   readonly standard: AqiStandardId;
   readonly profile: HealthProfile;
   readonly lastPlace: Place | null;
-  /** The user stopped the looping sky animation. */
+  /** The user stopped the looping animation. */
   readonly motionPaused: boolean;
+  readonly theme: Theme;
+}
+
+export type Theme = 'light' | 'dark';
+
+export function isTheme(value: unknown): value is Theme {
+  return value === 'light' || value === 'dark';
 }
 
 export const STORAGE_KEY = 'airwise:preferences:v1';
@@ -20,7 +27,7 @@ export function defaultStandard(locale?: string, timeZone?: string): AqiStandard
 }
 
 export function defaultPreferences(standard: AqiStandardId): Preferences {
-  return { standard, profile: DEFAULT_PROFILE, lastPlace: null, motionPaused: false };
+  return { standard, profile: DEFAULT_PROFILE, lastPlace: null, motionPaused: false, theme: 'light' };
 }
 
 /** Rebuilds preferences from untrusted stored JSON, keeping only valid fields. */
@@ -44,7 +51,8 @@ export function parsePreferences(raw: unknown, fallback: Preferences): Preferenc
 
   const lastPlace = parsePlace(record.lastPlace) ?? fallback.lastPlace;
   const motionPaused = typeof record.motionPaused === 'boolean' ? record.motionPaused : fallback.motionPaused;
-  return { standard, profile, lastPlace, motionPaused };
+  const theme = isTheme(record.theme) ? record.theme : fallback.theme;
+  return { standard, profile, lastPlace, motionPaused, theme };
 }
 
 /** Reads preferences; storage can be missing or throw (private mode, disabled cookies). */

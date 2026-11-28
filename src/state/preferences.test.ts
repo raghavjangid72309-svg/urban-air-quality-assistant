@@ -34,6 +34,7 @@ describe('parsePreferences', () => {
       profile: { groups: ['heart', 'child'], activity: 'exercise' },
       lastPlace: DELHI,
       motionPaused: false,
+      theme: 'light',
     });
   });
 
@@ -43,6 +44,7 @@ describe('parsePreferences', () => {
       profile: { groups: 'child', activity: 'skydiving' },
       lastPlace: { id: 'x' },
       motionPaused: 'yes',
+      theme: 'sepia',
     };
     expect(parsePreferences(stored, fallback)).toEqual(fallback);
   });
@@ -66,6 +68,7 @@ describe('loadPreferences and savePreferences', () => {
       profile: { groups: ['older'], activity: 'commute' },
       lastPlace: DELHI,
       motionPaused: true,
+      theme: 'dark',
     };
     expect(savePreferences(storage, prefs)).toBe(true);
     expect(loadPreferences(storage, fallback)).toEqual(prefs);

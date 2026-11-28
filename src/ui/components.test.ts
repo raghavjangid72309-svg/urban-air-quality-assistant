@@ -3,13 +3,15 @@ import { AQI_STANDARDS } from '../domain/aqi/standards';
 import { DEFAULT_PROFILE } from '../domain/profile';
 import { buildAirView } from '../state/airView';
 import { axeViolations } from '../test-utils/a11y';
-import { DELHI, hoursFrom, makeAirData, NOW_MS } from '../test-utils/fixtures';
+import { DELHI, hoursFrom, makeAirData, NOW_MS, WEATHER } from '../test-utils/fixtures';
 import { forecastChart, smoothPath } from './chart';
 import { renderAdvice } from './components/advicePanel';
+import { renderDaily, renderHourly } from './components/outlookPanels';
+import { dailyOutlook, hourlyOutlook } from '../state/outlook';
 import { chatMessage, suggestionButtons, typingIndicator } from './components/chat';
 import { renderForecast } from './components/forecastPanel';
 import { placeResults, profileFields } from './components/forms';
-import { arcPath, renderHero, type HeroProps } from './components/hero';
+import { arcPath, renderHero, weatherSummary, type HeroProps } from './components/hero';
 import { renderPollutants } from './components/pollutantsPanel';
 import { el } from './dom';
 
@@ -20,6 +22,7 @@ const hero = (props: Partial<HeroProps>) =>
     standard: AQI_STANDARDS.us,
     place: DELHI,
     view: VIEW,
+    weather: WEATHER,
     profile: DEFAULT_PROFILE,
     error: null,
     ...props,
@@ -46,11 +49,16 @@ describe('renderHero', () => {
     expect(root.querySelector('.gauge-progress')).toBeNull();
   });
 
-  it('shows a skeleton while loading', () => {
-    const root = mount(hero({ status: 'loading', view: null }).nodes);
+  it('shows a loading gauge while loading', () => {
+    const root = mount(hero({ status: 'loading', view: null, weather: null }).nodes);
     expect(root.textContent).toMatch(/Loading air quality/);
-    expect(root.querySelector('.skeleton-lines')?.getAttribute('aria-hidden')).toBe('true');
-    expect(root.querySelector('.hero-gauge.is-loading')).not.toBeNull();
+    expect(root.querySelector('.hero-aqi.is-loading .gauge')?.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('.hero-weather')).toBeNull();
+  });
+
+  it('still shows the weather when the AQI fails or is missing', () => {
+    expect(mount(hero({ status: 'error', view: null }).nodes).querySelector('.hero-temp')?.textContent).toBe('Temperature 17°');
+    expect(mount(hero({ view: { ...VIEW, current: null } }).nodes).querySelector('.hero-temp')).not.toBeNull();
   });
 
   it('shows errors with a retry button', () => {
@@ -64,20 +72,23 @@ describe('renderHero', () => {
     expect(mount(hero({ view: { ...VIEW, current: null } }).nodes).textContent).toMatch(/not enough recent data/);
   });
 
-  it('shows the reading on the gauge with its category and quick advice', () => {
+  it('shows the place, the weather and the AQI with its category', () => {
     const content = hero({});
     expect(content.level).toBe(4);
     const root = mount(content.nodes);
     expect(root.querySelector('.live')?.textContent).toBe('Latest hourly estimate');
     expect(root.querySelector('.hero-region')?.textContent).toBe('National Capital Territory of Delhi, India');
+    expect(root.querySelector('.hero-condition')?.textContent).toBe('Clear sky');
     expect(root.querySelector('.reading-category')?.textContent).toBe('Unhealthy');
     expect(root.querySelector('.reading-verdict')?.textContent).toBe('Cut back on long or intense outdoor activity today.');
     expect(root.querySelector('.gauge-caption')?.textContent).toBe('Main pollutant PM2.5');
-    expect([...root.querySelectorAll('.fact-value')].map((n) => n.textContent)).toEqual([
-      'Keep it short and light',
-      'Worth it for long periods',
-      'Air out at the cleanest time',
-    ]);
+    expect(root.querySelector('.hero-meta')?.textContent).toMatch(/^Local time 20:00\./);
+  });
+
+  it('works without weather', () => {
+    const root = mount(hero({ weather: null }).nodes);
+    expect(root.querySelector('.hero-weather')).toBeNull();
+    expect(root.querySelector('.reading-category')?.textContent).toBe('Unhealthy');
   });
 
   it('labels the gauge for assistive technology and sets its fill', () => {
@@ -102,6 +113,70 @@ describe('renderHero', () => {
 
   it('has no accessibility violations', async () => {
     mount(hero({}).nodes);
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+});
+
+describe('weatherSummary', () => {
+  it('shows temperature, condition, today\'s range and details', () => {
+    const root = mount([weatherSummary(WEATHER)]);
+    expect(root.querySelector('.hero-temp')?.textContent).toBe('Temperature 17°');
+    expect(root.querySelector('.hero-condition svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('.hero-range')?.textContent).toBe('H 24°   L 12°');
+    expect([...root.querySelectorAll('.weather-stats li')].map((li) => li.textContent)).toEqual([
+      'Feels like 18°',
+      'Humidity 85%',
+      'Wind 3 km/h',
+    ]);
+  });
+
+  it('leaves out the range when today is not in the daily forecast', () => {
+    const root = mount([weatherSummary({ ...WEATHER, daily: [] })]);
+    expect(root.querySelector('.hero-range')).toBeNull();
+  });
+});
+
+describe('hourly and daily panels', () => {
+  it('show empty states without data', () => {
+    expect(mount(renderHourly([])).textContent).toMatch(/hour-by-hour outlook appears here/);
+    expect(mount(renderDaily([])).textContent).toMatch(/week ahead appears here/);
+  });
+
+  it('render an hourly strip with weather and AQI per hour', () => {
+    const root = mount(renderHourly(hourlyOutlook(VIEW, WEATHER)));
+    const hours = root.querySelectorAll('.hour');
+    expect(hours).toHaveLength(24);
+    expect(hours[0]?.classList.contains('is-now')).toBe(true);
+    expect(hours[0]?.textContent).toBe('NowClear sky21°AQI 182');
+    expect(hours[0]?.querySelector('.hour-aqi')?.className).toBe('hour-aqi level-4');
+  });
+
+  it('show dashes for hours without data', () => {
+    const root = mount(
+      renderHourly([
+        { time: '2026-11-26T20:00', label: 'Now', temperature: null, weather: null, weatherLabel: null, isDay: true, aqi: null, level: null },
+      ]),
+    );
+    expect(root.querySelector('.hour-temp')?.textContent).toBe('–');
+    expect(root.querySelector('.hour-aqi')?.textContent).toBe('–');
+  });
+
+  it('render the week with range bars, rain chances and AQI peaks', () => {
+    const root = mount(renderDaily(dailyOutlook(VIEW, WEATHER)));
+    const days = root.querySelectorAll('.day');
+    expect(days).toHaveLength(4);
+    expect(days[0]?.querySelector('.day-name')?.textContent).toBe('Today');
+    expect(days[0]?.querySelector('.day-aqi')?.textContent).toBe('AQI 182');
+    expect(days[2]?.querySelector('.day-rain')?.textContent).toBe('70%');
+    expect(days[1]?.querySelector('.day-rain')).toBeNull();
+    expect(days[3]?.querySelector('.day-aqi')?.textContent).toBe('');
+    const fill = days[0]?.querySelector<HTMLElement>('.range-fill');
+    expect(fill?.style.getPropertyValue('--from')).toBe('0.0');
+    expect(fill?.style.getPropertyValue('--to')).toBe('100.0');
+  });
+
+  it('have no accessibility violations', async () => {
+    mount([...renderHourly(hourlyOutlook(VIEW, WEATHER)), ...renderDaily(dailyOutlook(VIEW, WEATHER))]);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
@@ -241,9 +316,14 @@ describe('renderAdvice', () => {
     expect(mount(renderAdvice(null, DEFAULT_PROFILE)).textContent).toMatch(/appears here/);
   });
 
-  it('shows the risk and actions with icons', () => {
+  it('shows the risk, three headline answers and actions with icons', () => {
     const root = mount(renderAdvice(VIEW, DEFAULT_PROFILE));
     expect(root.querySelector('.risk')?.textContent).toBe('High risk for most people.');
+    expect([...root.querySelectorAll('.feature-value')].map((n) => n.textContent)).toEqual([
+      'Keep it short and light',
+      'Worth it for long periods',
+      'Air out at the cleanest time',
+    ]);
     const items = root.querySelectorAll('.actions li');
     expect(items.length).toBeGreaterThan(0);
     expect(items[0]?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');

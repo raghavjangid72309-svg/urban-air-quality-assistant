@@ -5,15 +5,18 @@ import {
   AIR_QUALITY_ENDPOINT,
   buildAirQualityUrl,
   buildGeocodingUrl,
+  buildWeatherUrl,
   createOpenMeteoClient,
   GEOCODING_ENDPOINT,
   isValidCoordinate,
   parseAirQuality,
   parsePlace,
   parsePlaces,
+  parseWeather,
   placeLabel,
   roundCoordinate,
   sanitizeQuery,
+  WEATHER_ENDPOINT,
 } from './openMeteo';
 
 const GEO_RESULT = {
@@ -234,5 +237,90 @@ describe('placeLabel', () => {
       'Pune, Maharashtra, India',
     );
     expect(placeLabel({ id: 2, name: 'Singapore', country: 'Singapore', latitude: 0, longitude: 0 })).toBe('Singapore');
+  });
+});
+
+function weatherPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    current: {
+      time: '2026-11-28T22:15',
+      temperature_2m: 16.8,
+      relative_humidity_2m: 85,
+      apparent_temperature: 17.8,
+      is_day: 0,
+      weather_code: 0,
+      cloud_cover: 0,
+      wind_speed_10m: 2.6,
+    },
+    hourly: {
+      time: ['2026-11-28T22:00', '2026-11-28T23:00', '2026-11-29T00:00'],
+      temperature_2m: [16.9, null, 15.8],
+      weather_code: [0, 1, 3],
+      is_day: [0, 0, 0],
+    },
+    daily: {
+      time: ['2026-11-28', '2026-11-29', 'bad-date'],
+      weather_code: [2, 61, 0],
+      temperature_2m_max: [23.9, 20.1, 20],
+      temperature_2m_min: [12.6, 11.2, 10],
+      precipitation_probability_max: [0, null, 5],
+    },
+    ...overrides,
+  };
+}
+
+describe('weather', () => {
+  it('requests current, hourly and seven daily values at rounded coordinates', () => {
+    const url = buildWeatherUrl(28.65195, 77.23149);
+    expect(url.origin + url.pathname).toBe(WEATHER_ENDPOINT);
+    expect(url.searchParams.get('latitude')).toBe('28.65');
+    expect(url.searchParams.get('current')).toContain('weather_code');
+    expect(url.searchParams.get('hourly')).toBe('temperature_2m,weather_code,is_day');
+    expect(url.searchParams.get('daily')).toContain('precipitation_probability_max');
+    expect(url.searchParams.get('forecast_days')).toBe('7');
+    expect(() => buildWeatherUrl(0, 999)).toThrow(RangeError);
+  });
+
+  it('parses current conditions and skips incomplete hourly and daily rows', () => {
+    const weather = parseWeather(weatherPayload());
+    expect(weather.current).toEqual({
+      time: '2026-11-28T22:15',
+      temperature: 16.8,
+      feelsLike: 17.8,
+      humidity: 85,
+      windSpeed: 2.6,
+      cloudCover: 0,
+      code: 0,
+      isDay: false,
+    });
+    expect(weather.hourly.map((h) => h.time)).toEqual(['2026-11-28T22:00', '2026-11-29T00:00']);
+    expect(weather.daily).toEqual([
+      { date: '2026-11-28', min: 12.6, max: 23.9, code: 2, rainChance: 0 },
+      { date: '2026-11-29', min: 11.2, max: 20.1, code: 61, rainChance: null },
+    ]);
+  });
+
+  it('tolerates missing or mismatched outlook blocks', () => {
+    const weather = parseWeather(weatherPayload({ hourly: { time: ['2026-11-28T22:00'], temperature_2m: [] }, daily: 'x' }));
+    expect(weather.hourly).toEqual([]);
+    expect(weather.daily).toEqual([]);
+  });
+
+  it.each([
+    ['no current block', { current: null }],
+    ['bad time', { current: { ...weatherPayload().current, time: 'now' } }],
+    ['impossible temperature', { current: { ...weatherPayload().current, temperature_2m: 400 } }],
+    ['missing humidity', { current: { ...weatherPayload().current, relative_humidity_2m: undefined } }],
+  ])('rejects %s', (_label, overrides) => {
+    expect(() => parseWeather(weatherPayload(overrides))).toThrow(ApiError);
+  });
+
+  it('caches weather per rounded location', async () => {
+    const fetchImpl = vi.fn<FetchLike>(() => Promise.resolve(jsonResponse(weatherPayload())));
+    const client = createOpenMeteoClient({ fetchImpl });
+    await client.getWeather(28.651, 77.231);
+    const weather = await client.getWeather(28.649, 77.229);
+    expect(weather.current.temperature).toBe(16.8);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

@@ -5,14 +5,16 @@
 AirWise tells city residents what the air is like where they are, what that means for them, and when it will be
 better. It also answers plain-language questions such as *"Can my kid with asthma play outside tomorrow?"*.
 
-It runs entirely in the browser on free, keyless public data, has no runtime dependencies, and ships 19 KB of
-gzipped JavaScript.
+It runs entirely in the browser on free, keyless public data from Open-Meteo, with no runtime JavaScript
+dependencies: about 24 KB of gzipped JavaScript plus one self-hosted serif font.
 
 ## What it does
 
 | A resident wants to know… | AirWise gives them… |
 | --- | --- |
-| How bad is the air right now? | The current AQI, its category and the main pollutant, on the **US EPA** or **India CPCB** scale. A circular gauge sweeps round to the reading, and the whole page (background glow, card, accents) takes on the category's colour. Each pollutant gets its own card with a level bar. |
+| How bad is the air right now? | An illustrated, animated city in the hero: its sky follows the **real current weather** (sun or moon, clouds, rain, snow, fog, lightning), and smog thickens and the sun dims as the AQI rises. Over it, the temperature, condition and today's high and low, and a gauge that sweeps to the AQI on the **US EPA** or **India CPCB** scale. |
+| What is the weather doing? | Temperature, feels-like, humidity and wind now; a 24-hour strip with the temperature **and the AQI** for each hour; and a 7-day forecast with high–low range bars and each day's AQI peak. |
+| What is in the air? | One card per pollutant with its concentration, sub-index and a level bar; the pollutant setting the AQI is marked. |
 | What should I do about it? | Advice tailored to their health (asthma, heart conditions, children, older adults, pregnancy, outdoor work) and plans (exercise, commuting, errands): outdoor activity, masks, windows and concrete actions. |
 | When is it better? | A 48-hour hourly forecast with the cleanest two-hour daytime window highlighted, a trend, and the same figures as a table. |
 | My own question | An assistant that understands questions about activities, times ("tonight", "tomorrow"), pollutants, masks, windows, causes and health groups, and answers from the live data. |
@@ -22,7 +24,8 @@ Other details:
 - City search worldwide, or "Use my location".
 - The AQI scale defaults to India CPCB for Indian locales and time zones, and US EPA elsewhere.
 - Preferences and the last place are remembered on the device only.
-- A dark, animated dashboard design, responsive down to 320 px.
+- A bright, editorial design (serif headlines, white page, one crimson accent) with a **dark mode** toggle that is
+  remembered. Responsive down to 320 px.
 
 ## Run it
 
@@ -72,7 +75,8 @@ The code is layered so each part can be tested on its own:
   everything the UI needs for one place and moment.
 - **`src/assistant`**: a deterministic intent parser (activity, time, pollutant and health-group extraction) and a
   responder that grounds every answer in the current data and the user's profile.
-- **`src/ui`**: render functions that return DOM nodes, an accessible SVG chart, and the controller in `src/app.ts`,
+- **`src/ui`**: render functions that return DOM nodes, the SVG city scene (generated once from a fixed seed and
+  driven by data attributes), the gauge and chart, and the controller in `src/app.ts`,
   which takes its dependencies (API client, storage, geolocation, clock) as arguments so it can be tested end to end.
 
 ### Why the assistant is rule-based
@@ -115,7 +119,8 @@ Built to WCAG 2.2 AA:
   sweeps round as the number counts up, pollutant bars fill and the forecast line draws itself. Changing your
   profile does not replay it. Sections fade in once as you scroll to them, and the assistant shows a brief typing
   indicator. Screen readers get a stable copy of the number rather than the count.
-- The looping background glow and live indicator can be stopped with the **Pause animation** button (WCAG 2.2.2),
+- The looping city scene (clouds, rain, snow, stars, smog), the live indicator and the chart's now-point can be
+  stopped with the **Pause animation** button (WCAG 2.2.2),
   and the choice is remembered. When the system asks for reduced motion, every animation is skipped and the typing
   delay is removed.
 - Visible focus rings, support for `prefers-reduced-motion` and Windows forced-colours mode, and no horizontal
@@ -128,16 +133,18 @@ Built to WCAG 2.2 AA:
 The details are in [SECURITY.md](SECURITY.md). In brief:
 
 - A strict CSP (`default-src 'none'`, no inline code, Trusted Types enforced) and network access limited to the
-  two API origins.
+  three Open-Meteo origins (air quality, weather, place search). The font is self-hosted, so nothing loads from a
+  third-party server.
 - No HTML string sinks anywhere: the linter bans them and the browser blocks them.
 - Runtime validation of every API response and every stored preference.
 - No secrets, no cookies, no referrer, no analytics. Location is rounded to about 1 km before it is sent.
 - Hosting headers: HSTS, `nosniff`, `frame-ancestors 'none'` and a restrictive `Permissions-Policy`.
-- Zero runtime dependencies, `npm audit` in CI, and Dependabot.
+- No runtime JavaScript dependencies (the only runtime package is the font), `npm audit` in CI, and Dependabot.
 
 ## Efficiency
 
-- No framework and no runtime dependencies: 51 KB of JavaScript (19 KB gzipped) and 23 KB of CSS (5.8 KB gzipped).
+- No framework and no runtime JavaScript dependencies: 66 KB of JavaScript (24 KB gzipped), 36 KB of CSS (8.8 KB
+  gzipped) and a 25 KB Latin-only font. The city scene is drawn in code, so there are no image files to download.
 - Animation is CSS keyframes (mostly `transform`, `opacity` and SVG stroke offsets) plus one `requestAnimationFrame` count-up, with no animation library. One registered CSS colour property, `--tone`, carries the AQI colour to every element, so a new reading recolours the page without re-rendering it. Scroll reveals use `IntersectionObserver` rather than scroll listeners.
 - One request per place: hourly data for every pollutant comes in a single call, and switching between the US and
   India scales recalculates locally without refetching.
@@ -150,7 +157,7 @@ The details are in [SECURITY.md](SECURITY.md). In brief:
 
 ## Testing
 
-319 tests in 20 files ([Vitest](https://vitest.dev) with jsdom), at 98.5% statement and 93.7% branch coverage.
+381 tests in 23 files ([Vitest](https://vitest.dev) with jsdom), at 98.5% statement and 94.1% branch coverage.
 CI enforces minimums of 90% and 85%.
 
 | Area | What is covered |
@@ -158,8 +165,9 @@ CI enforces minimums of 90% and 85%.
 | AQI engine | Breakpoint boundaries for both scales, unit conversion and truncation, averaging and data completeness, CPCB's three-pollutant rule, category edges |
 | Forecast and advice | Best-window search (hours allowed, gaps, ties), daily summaries, trend detection, risk for each level and group, mask and window guidance |
 | Assistant | 26 phrasings mapped to intents, entity extraction, and the exact wording of answers for clean, unhealthy and hazardous air, future times and missing data |
-| API | Timeouts, cancellation, HTTP, parse and network errors, response validation, input sanitising, caching, request merging, TTL |
-| UI and app | Every render state, the gauge geometry and labels, the forecast line (gaps, tooltips, band colours), when the reveal plays and when it doesn't, count-up timing, scroll reveal, the typing indicator, reduced motion, the full search → select → ask flow, scale and profile changes, retry, geolocation outcomes, stale-response handling, XSS payloads rendered as text, persistence |
+| API | Timeouts, cancellation, HTTP, parse and network errors, air quality and weather response validation (including partial hourly and daily blocks), input sanitising, caching, request merging, TTL |
+| Weather | WMO code mapping, joining hourly weather with hourly AQI, daily rows with AQI peaks, weather failure never blocking the AQI |
+| UI and app | Every render state, the city scene (layers, seeded layout, weather, time of day and smog level), the theme toggle, the gauge geometry and labels, the forecast line (gaps, tooltips, band colours), when the reveal plays and when it doesn't, count-up timing, scroll reveal, the typing indicator, reduced motion, the full search → select → ask flow, scale and profile changes, retry, geolocation outcomes, stale-response handling, XSS payloads rendered as text, persistence |
 | Accessibility | axe-core (WCAG 2.2 AA and best practice) on components and the whole page |
 | Security config | CSP identical in the build and the headers, only the APIs actually called allowed, no inline scripts or handlers in the HTML |
 
@@ -174,7 +182,7 @@ src/api/               HTTP, cache, Open-Meteo client and validation
 src/assistant/         Intent parser and grounded responder
 src/domain/            AQI engine, advice, forecast, units, time (pure functions)
 src/state/             Store, preferences, derived air view
-src/ui/                DOM helper, gauge, line chart, icons, motion and components
+src/ui/                DOM helper, city scene, gauge, line chart, icons, motion and components
 src/styles.css         Design tokens and layout
 vercel.json            Security and caching headers
 ```
@@ -189,7 +197,7 @@ vercel.json            Security and caching headers
 
 ## Data and disclaimer
 
-Air quality and geocoding data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), based on the
+Air quality, weather and geocoding data: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), based on the
 [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu). AirWise gives general guidance based on
 public health messaging from the US EPA and CPCB. It is not medical advice.
 

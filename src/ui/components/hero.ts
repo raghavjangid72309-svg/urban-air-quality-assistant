@@ -1,13 +1,14 @@
 import { placeLabel, type Place } from '../../api/openMeteo';
-import { getAdvice, type ExerciseGuidance, type MaskGuidance, type WindowGuidance } from '../../domain/advice';
+import { getAdvice } from '../../domain/advice';
 import type { AqiResult } from '../../domain/aqi/calculate';
 import type { AqiStandard } from '../../domain/aqi/standards';
 import { POLLUTANTS } from '../../domain/pollutants';
 import type { HealthProfile } from '../../domain/profile';
-import { formatClock } from '../../domain/time';
+import { formatClock, localDate } from '../../domain/time';
+import { describeWeather, formatTemperature, type WeatherForecast } from '../../domain/weather';
 import type { AirView } from '../../state/airView';
 import { el, svg } from '../dom';
-import { icon, type IconName } from '../icons';
+import { icon, weatherIcon } from '../icons';
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -17,6 +18,7 @@ export interface HeroProps {
   readonly standard: AqiStandard;
   readonly place: Place | null;
   readonly view: AirView | null;
+  readonly weather: WeatherForecast | null;
   readonly profile: HealthProfile;
   readonly error: string | null;
 }
@@ -28,26 +30,6 @@ export interface HeroContent {
 }
 
 export const HERO_HEADING_ID = 'now-title';
-
-export const EXERCISE_TEXT: Readonly<Record<ExerciseGuidance, string>> = {
-  go: 'Go ahead',
-  'take-it-easy': 'Fine, take it easier',
-  reduce: 'Keep it short and light',
-  avoid: 'Move it indoors',
-  'stay-indoors': 'Stay indoors',
-};
-
-export const MASK_TEXT: Readonly<Record<MaskGuidance, string>> = {
-  'not-needed': 'Not needed',
-  optional: 'Worth it for long periods',
-  recommended: 'Wear an N95 or FFP2',
-};
-
-export const WINDOW_TEXT: Readonly<Record<WindowGuidance, string>> = {
-  open: 'Open them up',
-  limit: 'Air out at the cleanest time',
-  closed: 'Keep them shut',
-};
 
 /* Gauge geometry: a 270° arc open at the bottom, on a 200 × 200 canvas. */
 const CENTRE = 100;
@@ -117,49 +99,65 @@ function placeDetail(place: Place): string | null {
   return label === place.name ? null : label.slice(place.name.length + 2);
 }
 
-function head(place: Place, live: AqiResult | null): HTMLElement {
-  const detail = placeDetail(place);
-  return el('div', { class: 'hero-head' }, [
-    live &&
-      el('p', { class: 'live' }, [
-        el('span', { class: 'live-dot', 'aria-hidden': 'true' }),
-        'Latest hourly estimate',
-      ]),
-    heading(place.name),
-    detail && el('p', { class: 'hero-region' }, [icon('pin'), detail]),
-  ]);
-}
+/** Big temperature, condition, today's high and low, and the details beneath. */
+export function weatherSummary(weather: WeatherForecast): HTMLElement {
+  const { current } = weather;
+  const { kind, label } = describeWeather(current.code);
+  const today = weather.daily.find((day) => day.date === localDate(current.time));
 
-function emptyGauge(standard: AqiStandard, state: 'idle' | 'loading'): HTMLElement {
-  return el('div', { class: `hero-gauge is-${state}` }, [
-    aqiGauge(standard, null),
-    el('div', { class: 'gauge-centre', 'aria-hidden': 'true' }, [
-      el('span', { class: 'gauge-placeholder' }, ['--']),
-      el('span', { class: 'reading-scale' }, ['AQI']),
+  return el('div', { class: 'hero-weather' }, [
+    el('p', { class: 'hero-temp' }, [
+      el('span', { class: 'visually-hidden' }, ['Temperature ']),
+      formatTemperature(current.temperature),
+    ]),
+    el('p', { class: 'hero-condition' }, [weatherIcon(kind, current.isDay), label]),
+    today && el('p', { class: 'hero-range' }, [`H ${formatTemperature(today.max)}   L ${formatTemperature(today.min)}`]),
+    el('ul', { class: 'weather-stats', 'aria-label': 'Weather details' }, [
+      el('li', {}, [icon('thermometer'), `Feels like ${formatTemperature(current.feelsLike)}`]),
+      el('li', {}, [icon('droplet'), `Humidity ${Math.round(current.humidity)}%`]),
+      el('li', {}, [icon('wind'), `Wind ${Math.round(current.windSpeed)} km/h`]),
     ]),
   ]);
 }
 
-function fact(iconName: IconName, label: string, value: string): HTMLElement {
-  return el('li', { class: 'fact' }, [
-    el('span', { class: 'fact-icon' }, [icon(iconName)]),
-    el('span', { class: 'fact-text' }, [el('span', { class: 'fact-label' }, [label]), el('span', { class: 'fact-value' }, [value])]),
+function copy(place: Place, current: AqiResult | null, weather: WeatherForecast | null, extra: Node[] = []): HTMLElement {
+  const detail = placeDetail(place);
+  return el('div', { class: 'hero-copy' }, [
+    current &&
+      el('p', { class: 'live' }, [el('span', { class: 'live-dot', 'aria-hidden': 'true' }), 'Latest hourly estimate']),
+    heading(place.name),
+    detail && el('p', { class: 'hero-region' }, [icon('pin'), detail]),
+    weather && weatherSummary(weather),
+    ...extra,
   ]);
 }
 
-/** Content of the hero card for each loading state. */
-export function renderHero({ status, standard, place, view, profile, error }: HeroProps): HeroContent {
+function emptyAqiPanel(standard: AqiStandard, state: 'idle' | 'loading', caption: string): HTMLElement {
+  return el('div', { class: `hero-aqi is-${state}` }, [
+    el('div', { class: 'hero-gauge' }, [
+      aqiGauge(standard, null),
+      el('div', { class: 'gauge-centre', 'aria-hidden': 'true' }, [
+        el('span', { class: 'gauge-placeholder' }, ['--']),
+        el('span', { class: 'reading-scale' }, [standard.shortName]),
+      ]),
+    ]),
+    el('p', { class: 'gauge-caption' }, [caption]),
+  ]);
+}
+
+/** Content laid over the city scene, for each loading state. */
+export function renderHero({ status, standard, place, view, weather, profile, error }: HeroProps): HeroContent {
   if (!place) {
     return {
       level: 0,
       nodes: [
-        el('div', { class: 'hero-head' }, [
+        el('div', { class: 'hero-copy' }, [
           heading('See the air where you are'),
           el('p', { class: 'hero-lede' }, [
-            'Search for a city or use your location to get live air quality, a 48-hour outlook and advice for your day.',
+            'Live air quality and weather for any city, a 48-hour outlook, and plain advice for your day.',
           ]),
         ]),
-        emptyGauge(standard, 'idle'),
+        emptyAqiPanel(standard, 'idle', 'Search a city to see its AQI'),
       ],
     };
   }
@@ -168,16 +166,8 @@ export function renderHero({ status, standard, place, view, profile, error }: He
     return {
       level: 0,
       nodes: [
-        head(place, null),
-        emptyGauge(standard, 'loading'),
-        el('div', { class: 'hero-details' }, [
-          el('p', { class: 'hero-lede' }, ['Loading air quality…']),
-          el('div', { class: 'skeleton-lines', 'aria-hidden': 'true' }, [
-            el('span', { class: 'skeleton' }),
-            el('span', { class: 'skeleton' }),
-            el('span', { class: 'skeleton' }),
-          ]),
-        ]),
+        copy(place, null, null, [el('p', { class: 'hero-lede' }, ['Loading air quality…'])]),
+        emptyAqiPanel(standard, 'loading', 'Measuring the air…'),
       ],
     };
   }
@@ -186,8 +176,7 @@ export function renderHero({ status, standard, place, view, profile, error }: He
     return {
       level: 0,
       nodes: [
-        head(place, null),
-        el('div', { class: 'hero-details' }, [
+        copy(place, null, weather, [
           el('p', { class: 'hero-lede' }, [error ?? 'Air quality could not be loaded.']),
           el('button', { type: 'button', class: 'button', 'data-action': 'retry' }, ['Try again']),
         ]),
@@ -200,8 +189,7 @@ export function renderHero({ status, standard, place, view, profile, error }: He
     return {
       level: 0,
       nodes: [
-        head(place, null),
-        el('div', { class: 'hero-details' }, [
+        copy(place, null, weather, [
           el('p', { class: 'hero-lede' }, ['There is not enough recent data to calculate the AQI here. Try a nearby city.']),
         ]),
       ],
@@ -211,30 +199,30 @@ export function renderHero({ status, standard, place, view, profile, error }: He
   const advice = getAdvice(current.category.level, profile);
   const main = POLLUTANTS[current.dominant];
 
-  const gauge = el('div', { class: 'hero-gauge' }, [
-    aqiGauge(view.standard, current),
-    el('div', { class: 'gauge-centre reading' }, [
-      // The visible number may count up; assistive technology reads the stable copy.
-      el('span', { class: 'reading-value', 'aria-hidden': 'true' }, [current.value]),
-      el('span', { class: 'visually-hidden' }, [current.value]),
-      el('span', { class: 'reading-scale' }, [view.standard.shortName]),
+  const aqiPanel = el('div', { class: 'hero-aqi' }, [
+    el('div', { class: 'hero-gauge' }, [
+      aqiGauge(view.standard, current),
+      el('div', { class: 'gauge-centre reading' }, [
+        // The visible number may count up; assistive technology reads the stable copy.
+        el('span', { class: 'reading-value', 'aria-hidden': 'true' }, [current.value]),
+        el('span', { class: 'visually-hidden' }, [current.value]),
+        el('span', { class: 'reading-scale' }, [view.standard.shortName]),
+      ]),
     ]),
+    el('p', { class: 'reading-category' }, [current.category.label]),
+    el('p', { class: 'reading-verdict' }, [advice.headline]),
     el('p', { class: 'gauge-caption' }, ['Main pollutant ', el('abbr', { title: main.name }, [main.label])]),
   ]);
 
-  const details = el('div', { class: 'hero-details' }, [
-    el('p', { class: 'reading-category' }, [current.category.label]),
-    el('p', { class: 'reading-verdict' }, [advice.headline]),
-    el('ul', { class: 'facts', 'aria-label': 'Quick advice' }, [
-      fact('activity', 'Outdoor exercise', EXERCISE_TEXT[advice.exercise]),
-      fact('mask', 'Mask', MASK_TEXT[advice.mask]),
-      fact('window', 'Windows', WINDOW_TEXT[advice.windows]),
-    ]),
-    el('p', { class: 'hero-meta' }, [
-      icon('clock'),
-      `Local time ${formatClock(view.now)}. Model estimate from the Copernicus Atmosphere Monitoring Service.`,
-    ]),
-  ]);
-
-  return { level: current.category.level, nodes: [head(place, current), gauge, details] };
+  return {
+    level: current.category.level,
+    nodes: [
+      copy(place, current, weather),
+      aqiPanel,
+      el('p', { class: 'hero-meta' }, [
+        icon('clock'),
+        `Local time ${formatClock(view.now)}. Model estimates from Open-Meteo and the Copernicus Atmosphere Monitoring Service.`,
+      ]),
+    ],
+  };
 }

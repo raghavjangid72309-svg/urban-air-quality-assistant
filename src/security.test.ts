@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { API_ORIGINS, CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY_HEADER } from '../config/csp';
 import html from '../index.html?raw';
 import vercel from '../vercel.json';
-import { AIR_QUALITY_ENDPOINT, GEOCODING_ENDPOINT } from './api/openMeteo';
+import { AIR_QUALITY_ENDPOINT, GEOCODING_ENDPOINT, WEATHER_ENDPOINT } from './api/openMeteo';
 
 const pageHeaders = vercel.headers.find((rule) => rule.source === '/(.*)')?.headers ?? [];
 const header = (key: string) => pageHeaders.find((h) => h.key === key)?.value;
@@ -20,7 +20,7 @@ describe('content security policy', () => {
   });
 
   it('lets the app reach exactly the APIs it uses', () => {
-    const used = [AIR_QUALITY_ENDPOINT, GEOCODING_ENDPOINT].map((url) => new URL(url).origin);
+    const used = [AIR_QUALITY_ENDPOINT, GEOCODING_ENDPOINT, WEATHER_ENDPOINT].map((url) => new URL(url).origin);
     expect([...API_ORIGINS].sort()).toEqual(used.sort());
   });
 });

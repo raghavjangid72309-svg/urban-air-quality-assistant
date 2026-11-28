@@ -3,13 +3,14 @@
  * <meta> tag) and the hosting config (`vercel.json`, sent as a header).
  *
  * The app has no inline scripts or styles, no third-party scripts, and only
- * talks to the two Open-Meteo endpoints, so the policy can be very strict.
+ * talks to Open-Meteo (air quality, weather and place search), so the policy can be very strict.
  * Trusted Types are enforced because the code never writes HTML strings
  * into the DOM.
  */
 export const API_ORIGINS = [
   'https://air-quality-api.open-meteo.com',
   'https://geocoding-api.open-meteo.com',
+  'https://api.open-meteo.com',
 ] as const;
 
 const directives: Record<string, string> = {

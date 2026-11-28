@@ -1,3 +1,4 @@
+import '@fontsource/dm-serif-display/latin-400.css';
 import './styles.css';
 import { createOpenMeteoClient } from './api/openMeteo';
 import { startApp } from './app';
