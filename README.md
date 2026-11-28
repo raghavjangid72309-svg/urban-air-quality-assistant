@@ -1,6 +1,6 @@
 # AirWise: urban air quality assistant
 
-**Live site: https://urban-air-quality-assistant-sigma.vercel.app**
+**Live site: https://urban-air-quality-assistant-rk3o.onrender.com**
 
 AirWise tells city residents what the air is like where they are, what that means for them, and when it will be
 better. It also answers plain-language questions such as *"Can my kid with asthma play outside tomorrow?"*.
