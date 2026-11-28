@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { API_ORIGINS, CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY_HEADER } from '../config/csp';
 import html from '../index.html?raw';
+import render from '../render.yaml?raw';
 import vercel from '../vercel.json';
 import { AIR_QUALITY_ENDPOINT, GEOCODING_ENDPOINT, WEATHER_ENDPOINT } from './api/openMeteo';
 
@@ -22,6 +23,20 @@ describe('content security policy', () => {
   it('lets the app reach exactly the APIs it uses', () => {
     const used = [AIR_QUALITY_ENDPOINT, GEOCODING_ENDPOINT, WEATHER_ENDPOINT].map((url) => new URL(url).origin);
     expect([...API_ORIGINS].sort()).toEqual(used.sort());
+  });
+});
+
+describe('Render blueprint', () => {
+  it('sends the same CSP and defensive headers as the build', () => {
+    expect(render).toContain(`value: "${CONTENT_SECURITY_POLICY_HEADER}"`);
+    for (const name of ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy', 'Strict-Transport-Security']) {
+      expect(render).toContain(`name: ${name}`);
+    }
+    expect(render).toMatch(/staticPublishPath: \.\/dist/);
+  });
+
+  it('keeps Vercel from deploying on push', () => {
+    expect(vercel.git.deploymentEnabled).toBe(false);
   });
 });
 

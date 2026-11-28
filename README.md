@@ -41,9 +41,12 @@ Other scripts: `npm test`, `npm run coverage`, `npm run build`, `npm run preview
 
 ## Deploy
 
-The live site is hosted on Vercel, linked to this repository: every push to `main` deploys to production and
-pull requests get preview deployments. `vercel.json` sets the build and output directory and adds the security
-headers listed below (CSP, HSTS, `nosniff`, `frame-ancestors 'none'` and more).
+The site is hosted on [Render](https://render.com) as a static site, defined in `render.yaml` (a Render
+Blueprint): Render runs `npm ci && npm run build`, publishes `dist/`, and sends the security headers listed below
+(CSP, HSTS, `nosniff`, `frame-ancestors 'none'` and more). Every push to `main` redeploys it. To create your own
+copy, use [Deploy to Render](https://render.com/deploy?repo=https://github.com/raghavjangid72309-svg/urban-air-quality-assistant).
+
+`vercel.json` keeps an equivalent Vercel configuration, with Git deployments switched off.
 
 `npm run build` produces a static site in `dist/` that any static host can serve. The build uses relative paths,
 and the Content Security Policy is also in the HTML as a `<meta>` tag, so it still applies on hosts that cannot
